@@ -48,6 +48,43 @@ Example body for `POST /recipes/adapt`:
 }
 ```
 
+## Architecture
+
+Component map: who talks to whom. The orchestrator (`RecipeEngine`) coordinates the TACO table, the equipment profiles and the AI clients. Mock or Gemini is chosen in `.env`.
+
+```mermaid
+flowchart LR
+    UI["Browser UI<br/>(static/index.html) or Swagger"] -->|"POST /recipes/adapt"| R["Routes<br/>api/routes"]
+    R --> S["Schemas<br/>Pydantic validation"]
+    S --> E["RecipeEngine<br/>(orchestrator)"]
+    E --> F["FoodTable<br/>TACO CSV, 597 foods"]
+    E --> Q["EquipmentCatalog<br/>JSON profiles"]
+    E --> L["LLMClient<br/>Mock or Gemini"]
+    L -->|"RecipeDraft JSON"| E
+    E -->|"RecipeResponse"| UI
+    UI -->|"POST /recipes/{id}/audio"| E
+    E --> T["TTSClient<br/>Mock or Gemini TTS"]
+    T -->|"WAV file"| UI
+```
+
+Request flow for `POST /recipes/adapt`: in what order things happen, including the one-time correction when the goal is missed.
+
+```mermaid
+flowchart TD
+    A["POST /recipes/adapt"] --> B{"Valid?<br/>Pydantic"}
+    B -->|no| X["422: nothing else runs"]
+    B -->|yes| C["Match ingredients and<br/>calculate base macros (TACO)"]
+    C --> D["Build prompt<br/>goal + macros + equipment ranges"]
+    D --> E["LLM writes the recipe<br/>Mock or Gemini"]
+    E --> F["Recalculate macros (TACO)<br/>and check the goal"]
+    F --> G{"Goal met?"}
+    G -->|"no, first try"| E
+    G -->|"yes, or already retried"| H[("Store in memory")]
+    H --> J["RecipeResponse<br/>nutrition + warnings"]
+```
+
+More detail (layers, responsibilities, design decisions): [`docs/architecture.md`](docs/architecture.md).
+
 ## How data is handled
 
 1. **Validate** with Pydantic (limits on goal, servings and ingredients). Invalid input returns 422 before any AI call.
