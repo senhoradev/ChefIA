@@ -1,0 +1,172 @@
+@import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=Silkscreen&display=swap');
+
+:root {
+  --black: #0a0c09;
+  --panel: #12170f;
+  --panel-2: #1a2116;
+  --grass: #5fa93a;
+  --grass-hi: #8fd14f;
+  --grass-lo: #2f6b1f;
+  --dirt: #6b4a2b;
+  --gold: #e3b94f;
+  --ink: #dff3cf;
+  --muted: #93a784;
+  --danger: #e0674f;
+}
+
+html { background: var(--black); }
+body {
+  margin: 0;
+  background-color: var(--black);
+  background-image:
+    linear-gradient(rgba(95,169,58,.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(95,169,58,.05) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+/* faixa de bloco de grama no topo */
+body::before {
+  content: "";
+  display: block;
+  height: 28px;
+  background:
+    repeating-linear-gradient(90deg, #6fb844 0 16px, #5fa93a 16px 32px) top / 100% 14px no-repeat,
+    repeating-linear-gradient(90deg, #7a5230 0 16px, #6b4a2b 16px 32px) bottom / 100% 14px no-repeat;
+}
+
+.swagger-ui,
+.swagger-ui .info .title,
+.swagger-ui .info p,
+.swagger-ui .info li,
+.swagger-ui .info a,
+.swagger-ui .markdown p,
+.swagger-ui .markdown li,
+.swagger-ui .opblock-tag {
+.swagger-ui .opblock-description-wrapper p,
+.swagger-ui .opblock-external-docs-wrapper p,
+.swagger-ui .opblock-title_normal p,
+.swagger-ui .opblock .opblock-section-header h4,
+.swagger-ui .opblock .opblock-section-header label,
+.swagger-ui .parameter__name,
+.swagger-ui .parameter__type,
+.swagger-ui .parameter__in,
+.swagger-ui table thead tr th,
+.swagger-ui table thead tr td,
+.swagger-ui .response-col_status,
+.swagger-ui .response-col_description,
+.swagger-ui .responses-inner h4,
+.swagger-ui .responses-inner h5,
+.swagger-ui .tab li,
+.swagger-ui label,
+.swagger-ui .model,
+.swagger-ui .model-title,
+.swagger-ui .prop-type,
+.swagger-ui .scheme-container .schemes > label {
+  font-family: 'Chakra Petch', system-ui, sans-serif !important;
+  font-weight: 400 !important;
+  color: var(--ink) !important;
+}
+
+.swagger-ui { font-size: 18px; }
+.swagger-ui .info .title { font-size: 3.2rem; line-height: 1.05; }
+.swagger-ui .info .title small { background: var(--grass); color: var(--black) !important; }
+.swagger-ui .info .title small pre { color: var(--black) !important; }
+.swagger-ui .info p { font-size: 1.15rem; line-height: 1.5; }
+.swagger-ui .info code, .swagger-ui .markdown code { background: var(--panel-2); color: var(--grass-hi); border-radius: 0; }
+
+.swagger-ui * { border-radius: 0 !important; }
+
+.swagger-ui .scheme-container {
+  background: var(--panel);
+  box-shadow: none;
+  border-bottom: 4px solid var(--grass);
+}
+
+/* tags */
+.swagger-ui .opblock-tag {
+  border-bottom: 3px solid var(--grass-lo);
+  font-size: 1.7rem;
+}
+.swagger-ui .opblock-tag:hover { background: var(--panel); }
+.swagger-ui .opblock-tag small { color: var(--muted) !important; }
+
+/* blocos de operação */
+.swagger-ui .opblock {
+  background: var(--panel);
+  border: 3px solid var(--grass);
+  box-shadow: 5px 5px 0 #000;
+  margin: 0 0 18px;
+}
+.swagger-ui .opblock.opblock-post { border-color: var(--gold); }
+.swagger-ui .opblock.opblock-get { border-color: var(--grass); }
+.swagger-ui .opblock .opblock-summary { border-bottom: 0; }
+.swagger-ui .opblock .opblock-summary-method {
+  font-family: 'Silkscreen', monospace !important;
+  font-weight: 400;
+  background: var(--grass);
+  color: var(--black) !important;
+  text-shadow: none;
+  min-width: 76px;
+}
+.swagger-ui .opblock.opblock-post .opblock-summary-method { background: var(--gold); }
+.swagger-ui .opblock .opblock-summary-path,
+.swagger-ui .opblock .opblock-summary-path__deprecated {
+  font-family: 'Chakra Petch', system-ui, sans-serif !important;
+  font-size: 1.35rem;
+  color: var(--ink) !important;
+}
+.swagger-ui .opblock .opblock-summary-description { color: var(--muted) !important; font-size: 1.1rem; }
+.swagger-ui .opblock-body, .swagger-ui .opblock .opblock-section-header {
+  background: var(--panel-2);
+  box-shadow: none;
+}
+.swagger-ui .opblock-description-wrapper, .swagger-ui .opblock-external-docs-wrapper { font-size: 1.1rem; }
+
+/* formulários */
+.swagger-ui input[type=text], .swagger-ui input[type=password], .swagger-ui input[type=search],
+.swagger-ui input[type=number], .swagger-ui textarea, .swagger-ui select {
+  background: var(--black) !important;
+  color: var(--ink) !important;
+  border: 3px solid var(--grass-lo) !important;
+  font-family: 'Chakra Petch', system-ui, sans-serif !important;
+  font-size: 1.05rem;
+}
+.swagger-ui textarea:focus, .swagger-ui input:focus, .swagger-ui select:focus {
+  outline: 3px solid var(--grass-hi);
+  outline-offset: 0;
+}
+
+/* botões com relevo de bloco */
+.swagger-ui .btn {
+  font-family: 'Silkscreen', monospace !important;
+  font-weight: 400;
+  background: var(--black);
+  color: var(--grass-hi);
+  border: 3px solid var(--grass-hi);
+  box-shadow: 4px 4px 0 #000;
+  transition: none;
+}
+.swagger-ui .btn:hover { background: var(--grass-lo); }
+.swagger-ui .btn:active { transform: translate(4px, 4px); box-shadow: none; }
+.swagger-ui .btn.execute { background: var(--grass); color: var(--black); border-color: var(--black); }
+.swagger-ui .btn.cancel { border-color: var(--danger); color: var(--danger); }
+.swagger-ui .btn-group .btn { box-shadow: none; }
+
+/* respostas, tabelas e código */
+.swagger-ui table tbody tr td { color: var(--ink); border-color: var(--grass-lo); }
+.swagger-ui .responses-inner { background: transparent; }
+.swagger-ui .highlight-code > .microlight,
+.swagger-ui .microlight, .swagger-ui .example, .swagger-ui .model-box {
+  background: var(--black) !important;
+  border: 3px solid var(--grass-lo);
+}
+.swagger-ui .microlight, .swagger-ui .microlight span { color: var(--grass-hi) !important; }
+.swagger-ui .response-control-media-type__accept-message { color: var(--grass-hi); }
+.swagger-ui .tab li { border-bottom: 3px solid transparent; }
+.swagger-ui .tab li.active { border-bottom-color: var(--grass); }
+.swagger-ui .loading-container .loading:after { color: var(--ink); font-family: 'Silkscreen', monospace; }
+
+.swagger-ui a, .swagger-ui .info a { color: var(--grass-hi); }
+.swagger-ui .errors-wrapper { background: var(--panel); border: 3px solid var(--danger); }
+
+:focus-visible { outline: 3px solid var(--grass-hi); outline-offset: 2px; }
+

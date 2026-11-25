@@ -1,0 +1,98 @@
+# Testing and proof of execution
+
+## Summary
+
+| Item | Result |
+|---|---|
+| Tests | **55 passed, 0 failed** (about 1.3 s) |
+| Line coverage of `app/` | **100%** (529 statements, 0 missed) |
+| Integration tests | **17**, using the real TACO data (597 foods) |
+| Needs network or API key | No. Everything external is mocked or faked |
+| Live smoke run (real server + HTTP) | 6 requests, all returned the expected status |
+
+Coverage measures which lines ran, not whether the assertions are good enough. It is a floor, not proof of correctness.
+
+## How to reproduce
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -v
+.\.venv\Scripts\python.exe -m pytest tests/test_integration.py -v
+.\.venv\Scripts\python.exe -m pytest --cov=app --cov-report=term-missing
+```
+
+## Evidence files
+
+| File | What it shows |
+|---|---|
+| [`evidence/pytest-output.txt`](evidence/pytest-output.txt) | Verbose run of all 55 tests, each marked PASSED |
+| [`evidence/integration-output.txt`](evidence/integration-output.txt) | Only the 17 integration tests |
+| [`evidence/coverage.txt`](evidence/coverage.txt) | Coverage per file, 100% total |
+| [`evidence/smoke-run.txt`](evidence/smoke-run.txt) | `curl` calls against a running `uvicorn` server, with real responses |
+
+## Test layers
+
+| File | Tests | Layer | What it checks |
+|---|---|---|---|
+| `tests/test_nutrition.py` | 12 | Unit | Text normalisation, TACO value parsing (`Tr`, `NA`, `*`), fuzzy search, macro maths, unmatched items |
+| `tests/test_equipment.py` | 4 | Unit | Equipment catalog, notes, prompt text with time ranges |
+| `tests/test_llm.py` | 2 | Unit | Prompt contents, mock AI substitution |
+| `tests/test_api.py` | 13 | API | Endpoints through `TestClient` with a small fixed food table: values, 422, 404, WAV file, Swagger, theme |
+| `tests/test_resilience.py` | 7 | Component | Gemini client with a fake SDK (retry on 503, fallback model, non-retryable errors) and the engine's correction loop |
+| `tests/test_integration.py` | 17 | **Integration** | Real TACO data and several layers at once, see below |
+
+## Integration tests in detail
+
+These tests use the real `taco.csv` and the real equipment profiles, and go through HTTP, FastAPI, Pydantic, the engine, TACO, an AI client and a TTS client. Only the outside world is replaced.
+
+### Real data through the whole pipeline
+| Test | What it proves |
+|---|---|
+| `test_real_taco_table_loads_all_foods` | The CSV loads all 597 foods (BOM handled) |
+| `test_adapt_numbers_match_the_taco_csv` | Every protein number in the response can be recomputed independently from the CSV rows |
+| `test_full_flow_adapt_get_audio` | `adapt`, then `GET`, then `audio` over HTTP. The WAV is 24 kHz mono and the URL is stored on the recipe |
+| `test_unknown_ingredient_is_reported_not_invented` | An unknown ingredient goes to `unmatched` with a warning and is left out of the totals |
+| `test_airfryer_flow_uses_airfryer_profile` | The airfryer profile reaches the response (label and 190 °C steps) |
+
+### Goal check and correction loop
+| Test | What it proves |
+|---|---|
+| `test_goal_correction_loop_over_http` | A first answer below the goal triggers one correction request with feedback text, and the better answer is returned |
+| `test_failed_correction_keeps_the_first_attempt` | If the correction call fails, the first answer is kept and a protein warning is returned |
+
+### Errors become the right HTTP status
+| Test | What it proves |
+|---|---|
+| `test_validation_error_never_reaches_the_llm` | An invalid goal returns 422 and the AI is never called |
+| `test_llm_failure_becomes_502` | An AI failure returns 502 with the message |
+| `test_empty_model_answer_is_rejected_with_502` | An AI answer with no ingredients or steps is rejected, not shown |
+| `test_tts_failure_becomes_502` | A voice failure returns 502 |
+| `test_unknown_recipe_returns_404` | An unknown recipe id returns 404 |
+
+### Provider selection and Gemini clients
+| Test | What it proves |
+|---|---|
+| `test_default_providers_are_mock` | With no settings, the engine uses the mock AI and voice |
+| `test_gemini_provider_requires_an_api_key` | `LLM_PROVIDER=gemini` without a key fails with a clear message |
+| `test_gemini_providers_are_selected_when_configured` | With a key, the Gemini AI and TTS clients are wired in |
+| `test_gemini_tts_wraps_raw_pcm_into_a_valid_wav` | Raw PCM from Gemini becomes a valid 24 kHz, mono, 16-bit WAV |
+| `test_gemini_tts_errors_are_wrapped` | SDK errors become `TTSError` |
+
+## Live smoke run
+
+[`evidence/smoke-run.txt`](evidence/smoke-run.txt) was recorded against a real `uvicorn` process with the mock AI and voice:
+
+| Request | Result |
+|---|---|
+| `GET /health` | 200, 597 foods loaded |
+| `GET /foods/search?q=frango` | 200, ranked TACO matches with macros |
+| `POST /recipes/adapt` (valid) | 200, 44.9 g protein per serving from TACO, goal check and warnings |
+| `POST /recipes/{id}/audio` then `GET` the file | 200, `audio/wav`, 67 KB |
+| `POST /recipes/adapt` (protein goal 500 g) | 422, `Input should be less than or equal to 100` |
+| `GET /recipes/does-not-exist` | 404 |
+
+## What is not covered
+
+- **Real Gemini calls are not part of the automated suite.** They need network access, a key and quota, and the answers are not repeatable. They were exercised by hand during development. Retry, fallback, JSON parsing and PCM conversion are tested with fake SDK objects instead.
+- **Answer quality.** The tests check that the numbers and the flow are right, not whether a recipe tastes good or is well written.
+- **Matching accuracy.** Fuzzy matching is tested on a small table. On the full table it can still pick a wrong food (for example "tomato purée" for "tomato"), which is listed as future work.
+- **Load, security and browser tests** are out of scope for now.

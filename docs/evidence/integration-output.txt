@@ -1,0 +1,28 @@
+$ python -m pytest tests/test_integration.py -v
+
+============================= test session starts =============================
+platform win32 -- Python 3.13.5, pytest-9.2.0, pluggy-1.7.0 -- H:\Jala University\Materias\Deep Learning\Capstone\ChefIA\.venv\Scripts\python.exe
+rootdir: H:\Jala University\Materias\Deep Learning\Capstone\ChefIA
+configfile: pyproject.toml
+plugins: anyio-4.16.0, cov-7.1.0
+collecting ... collected 17 items
+
+tests/test_integration.py::test_real_taco_table_loads_all_foods PASSED   [  5%]
+tests/test_integration.py::test_adapt_numbers_match_the_taco_csv PASSED  [ 11%]
+tests/test_integration.py::test_full_flow_adapt_get_audio PASSED         [ 17%]
+tests/test_integration.py::test_unknown_ingredient_is_reported_not_invented PASSED [ 23%]
+tests/test_integration.py::test_goal_correction_loop_over_http PASSED    [ 29%]
+tests/test_integration.py::test_failed_correction_keeps_the_first_attempt PASSED [ 35%]
+tests/test_integration.py::test_airfryer_flow_uses_airfryer_profile PASSED [ 41%]
+tests/test_integration.py::test_empty_model_answer_is_rejected_with_502 PASSED [ 47%]
+tests/test_integration.py::test_llm_failure_becomes_502 PASSED           [ 52%]
+tests/test_integration.py::test_tts_failure_becomes_502 PASSED           [ 58%]
+tests/test_integration.py::test_unknown_recipe_returns_404 PASSED        [ 64%]
+tests/test_integration.py::test_validation_error_never_reaches_the_llm PASSED [ 70%]
+tests/test_integration.py::test_default_providers_are_mock PASSED        [ 76%]
+tests/test_integration.py::test_gemini_provider_requires_an_api_key PASSED [ 82%]
+tests/test_integration.py::test_gemini_providers_are_selected_when_configured PASSED [ 88%]
+tests/test_integration.py::test_gemini_tts_wraps_raw_pcm_into_a_valid_wav PASSED [ 94%]
+tests/test_integration.py::test_gemini_tts_errors_are_wrapped PASSED     [100%]
+
+============================= 17 passed in 1.00s ==============================

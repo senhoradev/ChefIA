@@ -1,0 +1,68 @@
+$ python -m pytest -v
+Run date: 2026-11-25 16:13
+
+============================= test session starts =============================
+platform win32 -- Python 3.13.5, pytest-9.2.0, pluggy-1.7.0 -- H:\Jala University\Materias\Deep Learning\Capstone\ChefIA\.venv\Scripts\python.exe
+rootdir: H:\Jala University\Materias\Deep Learning\Capstone\ChefIA
+configfile: pyproject.toml
+testpaths: tests
+plugins: anyio-4.16.0, cov-7.1.0
+collecting ... collected 55 items
+
+tests/test_api.py::test_health PASSED                                    [  1%]
+tests/test_api.py::test_busca_de_alimentos PASSED                        [  3%]
+tests/test_api.py::test_busca_exige_dois_caracteres PASSED               [  5%]
+tests/test_api.py::test_lista_de_equipamentos PASSED                     [  7%]
+tests/test_api.py::test_adapt_calcula_nutricao_da_versao_final PASSED    [  9%]
+tests/test_api.py::test_adapt_avisa_quando_meta_nao_e_atingida PASSED    [ 10%]
+tests/test_api.py::test_adapt_rejeita_meta_extrema PASSED                [ 12%]
+tests/test_api.py::test_adapt_rejeita_equipamento_desconhecido PASSED    [ 14%]
+tests/test_api.py::test_audio_gera_arquivo_wav PASSED                    [ 16%]
+tests/test_api.py::test_audio_de_receita_inexistente_da_404 PASSED       [ 18%]
+tests/test_api.py::test_roteiro_do_audio_numera_os_passos PASSED         [ 20%]
+tests/test_api.py::test_docs_usa_tema_e_openapi_documenta_endpoints PASSED [ 21%]
+tests/test_api.py::test_tema_usa_chakra_petch PASSED                     [ 23%]
+tests/test_equipment.py::test_catalogo_lista_os_dois_equipamentos PASSED [ 25%]
+tests/test_equipment.py::test_cada_equipamento_tem_notas_de_uso PASSED   [ 27%]
+tests/test_equipment.py::test_texto_do_prompt_traz_faixas_de_tempo PASSED [ 29%]
+tests/test_equipment.py::test_panela_de_pressao_descreve_pressao_em_vez_de_temperatura PASSED [ 30%]
+tests/test_integration.py::test_real_taco_table_loads_all_foods PASSED   [ 32%]
+tests/test_integration.py::test_adapt_numbers_match_the_taco_csv PASSED  [ 34%]
+tests/test_integration.py::test_full_flow_adapt_get_audio PASSED         [ 36%]
+tests/test_integration.py::test_unknown_ingredient_is_reported_not_invented PASSED [ 38%]
+tests/test_integration.py::test_goal_correction_loop_over_http PASSED    [ 40%]
+tests/test_integration.py::test_failed_correction_keeps_the_first_attempt PASSED [ 41%]
+tests/test_integration.py::test_airfryer_flow_uses_airfryer_profile PASSED [ 43%]
+tests/test_integration.py::test_empty_model_answer_is_rejected_with_502 PASSED [ 45%]
+tests/test_integration.py::test_llm_failure_becomes_502 PASSED           [ 47%]
+tests/test_integration.py::test_tts_failure_becomes_502 PASSED           [ 49%]
+tests/test_integration.py::test_unknown_recipe_returns_404 PASSED        [ 50%]
+tests/test_integration.py::test_validation_error_never_reaches_the_llm PASSED [ 52%]
+tests/test_integration.py::test_default_providers_are_mock PASSED        [ 54%]
+tests/test_integration.py::test_gemini_provider_requires_an_api_key PASSED [ 56%]
+tests/test_integration.py::test_gemini_providers_are_selected_when_configured PASSED [ 58%]
+tests/test_integration.py::test_gemini_tts_wraps_raw_pcm_into_a_valid_wav PASSED [ 60%]
+tests/test_integration.py::test_gemini_tts_errors_are_wrapped PASSED     [ 61%]
+tests/test_llm.py::test_prompt_inclui_meta_macros_base_e_equipamento PASSED [ 63%]
+tests/test_llm.py::test_mock_troca_creme_de_leite PASSED                 [ 65%]
+tests/test_nutrition.py::test_normalize_remove_acentos_e_pontuacao PASSED [ 67%]
+tests/test_nutrition.py::test_tokens_remove_stopwords_e_plural PASSED    [ 69%]
+tests/test_nutrition.py::test_valores_nao_numericos_da_taco_viram_zero[12,5-12.5] PASSED [ 70%]
+tests/test_nutrition.py::test_valores_nao_numericos_da_taco_viram_zero[Tr-0.0] PASSED [ 72%]
+tests/test_nutrition.py::test_valores_nao_numericos_da_taco_viram_zero[NA-0.0] PASSED [ 74%]
+tests/test_nutrition.py::test_valores_nao_numericos_da_taco_viram_zero[*-0.0] PASSED [ 76%]
+tests/test_nutrition.py::test_valores_nao_numericos_da_taco_viram_zero[None-0.0] PASSED [ 78%]
+tests/test_nutrition.py::test_busca_so_com_stopwords_nao_devolve_nada PASSED [ 80%]
+tests/test_nutrition.py::test_busca_prefere_estado_citado PASSED         [ 81%]
+tests/test_nutrition.py::test_match_exige_correspondencia_minima PASSED  [ 83%]
+tests/test_nutrition.py::test_calculo_de_macros_por_gramas_e_porcao PASSED [ 85%]
+tests/test_nutrition.py::test_itens_sem_correspondencia_ficam_fora_dos_totais PASSED [ 87%]
+tests/test_resilience.py::test_tenta_de_novo_apos_503 PASSED             [ 89%]
+tests/test_resilience.py::test_usa_modelo_reserva_quando_503_persiste PASSED [ 90%]
+tests/test_resilience.py::test_nao_repete_erro_que_nao_e_de_demanda PASSED [ 92%]
+tests/test_resilience.py::test_falha_depois_de_esgotar_as_tentativas PASSED [ 94%]
+tests/test_resilience.py::test_pede_correcao_e_fica_com_a_melhor_tentativa PASSED [ 96%]
+tests/test_resilience.py::test_nao_repete_quando_a_meta_e_atingida PASSED [ 98%]
+tests/test_resilience.py::test_avisa_com_numeros_se_a_correcao_nao_resolve PASSED [100%]
+
+============================= 55 passed in 1.31s ==============================

@@ -1,0 +1,199 @@
+Smoke run against a live server (uvicorn, LLM_PROVIDER=mock, TTS_PROVIDER=mock)
+Date: 2026-11-25 16:13
+
+$ curl /health
+{
+    "status": "ok",
+    "llm_provider": "mock",
+    "tts_provider": "mock",
+    "foods_loaded": 597
+}
+
+$ curl "/foods/search?q=frango&limit=2"
+[
+    {
+        "id": 541,
+        "name": "Frango, com açafrão",
+        "category": "Alimentos preparados",
+        "per_100g": {
+            "calories_kcal": 113.0,
+            "protein_g": 9.7,
+            "fat_g": 6.2,
+            "carbs_g": 4.1,
+            "fiber_g": 0.2
+        },
+        "score": 0.88
+    },
+    {
+        "id": 547,
+        "name": "Salpicão, de frango",
+        "category": "Alimentos preparados",
+        "per_100g": {
+            "calories_kcal": 148.0,
+            "protein_g": 13.9,
+            "fat_g": 7.8,
+            "carbs_g": 4.6,
+            "fiber_g": 0.4
+        },
+        "score": 0.871
+    }
+]
+
+$ curl -X POST /recipes/adapt   (valid request)
+HTTP 200
+{
+    "id": "df150b94c5",
+    "title": "Strogonoff de frango cremoso hiperproteico",
+    "equipment": "pressure_cooker",
+    "equipment_label": "Panela de pressão elétrica",
+    "servings": 2,
+    "ingredients": [
+        {
+            "name": "peito de frango cru",
+            "grams": 400.0
+        },
+        {
+            "name": "cebola",
+            "grams": 80.0
+        },
+        {
+            "name": "tomate",
+            "grams": 100.0
+        },
+        {
+            "name": "iogurte natural desnatado",
+            "grams": 100.0
+        }
+    ],
+    "substitutions": [
+        {
+            "original": "creme de leite",
+            "replacement": "iogurte natural desnatado",
+            "reason": "Mais proteína e menos gordura saturada, mantendo a cremosidade."
+        }
+    ],
+    "steps": [
+        {
+            "order": 1,
+            "text": "Refogue a cebola e o tomate na função dourar.",
+            "minutes": 5
+        },
+        {
+            "order": 2,
+            "text": "Adicione a proteína e um pouco de água, feche a tampa em pressão alta.",
+            "minutes": 10
+        },
+        {
+            "order": 3,
+            "text": "Faça a liberação natural da pressão.",
+            "minutes": 10
+        },
+        {
+            "order": 4,
+            "text": "Abra, misture os demais ingredientes e sirva.",
+            "minutes": null
+        }
+    ],
+    "equipment_notes": [
+        "Para peito de frango, a faixa é de 8 a 15 minutos em pressão alta."
+    ],
+    "nutrition": {
+        "source": "TACO (Unicamp)",
+        "total": {
+            "calories_kcal": 696.2,
+            "protein_g": 89.8,
+            "fat_g": 27.2,
+            "carbs_g": 19.8,
+            "fiber_g": 2.8
+        },
+        "per_serving": {
+            "calories_kcal": 348.1,
+            "protein_g": 44.9,
+            "fat_g": 13.6,
+            "carbs_g": 9.9,
+            "fiber_g": 1.4
+        },
+        "items": [
+            {
+                "name": "peito de frango cru",
+                "grams": 400.0,
+                "matched_food": "Frango, peito, com pele, cru",
+                "food_id": 407,
+                "macros": {
+                    "calories_kcal": 596.0,
+                    "protein_g": 83.2,
+                    "fat_g": 26.8,
+                    "carbs_g": 0.0,
+                    "fiber_g": 0.0
+                }
+            },
+            {
+                "name": "cebola",
+                "grams": 80.0,
+                "matched_food": "Cebola, crua",
+                "food_id": 107,
+                "macros": {
+                    "calories_kcal": 31.2,
+                    "protein_g": 1.4,
+                    "fat_g": 0.1,
+                    "carbs_g": 7.1,
+                    "fiber_g": 1.8
+                }
+            },
+            {
+                "name": "tomate",
+                "grams": 100.0,
+                "matched_food": "Tomate, purê",
+                "food_id": 160,
+                "macros": {
+                    "calories_kcal": 28.0,
+                    "protein_g": 1.4,
+                    "fat_g": 0.0,
+                    "carbs_g": 6.9,
+                    "fiber_g": 1.0
+                }
+            },
+            {
+                "name": "iogurte natural desnatado",
+                "grams": 100.0,
+                "matched_food": "Iogurte, natural, desnatado",
+                "food_id": 449,
+                "macros": {
+                    "calories_kcal": 41.0,
+                    "protein_g": 3.8,
+                    "fat_g": 0.3,
+                    "carbs_g": 5.8,
+                    "fiber_g": 0.0
+                }
+            }
+        ],
+        "unmatched": []
+    },
+    "goal_check": {
+        "protein_ok": true,
+        "protein_delta_g": -0.1,
+        "calories_ok": false,
+        "calories_delta_kcal": 48.1
+    },
+    "warnings": [
+        "Calorias fora da meta em +48.1 kcal por porção."
+    ],
+    "disclaimer": "Valores estimados com a tabela TACO, no peso e estado (cru ou cozido) informados. Não substitui orientação de nutricionista. Aves e carnes devem atingir pelo menos 74 °C no centro.",
+    "generated_by": "mock",
+    "audio_url": null
+}
+
+$ curl -X POST /recipes/df150b94c5/audio
+{"recipe_id":"df150b94c5","audio_url":"/static/audio/df150b94c5.wav","format":"wav","script_chars":562}
+HTTP 200
+
+$ curl -o /dev/null /static/audio/df150b94c5.wav
+HTTP 200, audio/wav, 67484 bytes
+
+$ curl -X POST /recipes/adapt   (invalid goal: 500 g protein)
+{"detail":[{"type":"less_than_equal","loc":["body","goal","protein_g_per_serving"],"msg":"Input should be less than or equal to 100","input":500,"ctx":{"le":100.0}}]}
+HTTP 422
+
+$ curl /recipes/does-not-exist
+{"detail":"Receita não encontrada."}
+HTTP 404

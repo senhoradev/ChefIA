@@ -1,0 +1,27 @@
+$ python -m pytest --cov=app --cov-report=term-missing -q
+
+.......................................................                  [100%]
+=============================== tests coverage ================================
+_______________ coverage: platform win32, python 3.13.5-final-0 _______________
+
+Name                            Stmts   Miss  Cover   Missing
+-------------------------------------------------------------
+app\__init__.py                     0      0   100%
+app\api\__init__.py                 0      0   100%
+app\api\routes\__init__.py          0      0   100%
+app\api\routes\catalog.py          11      0   100%
+app\api\routes\recipes.py          27      0   100%
+app\config.py                      19      0   100%
+app\dependencies.py                21      0   100%
+app\main.py                        25      0   100%
+app\schemas\__init__.py             0      0   100%
+app\schemas\recipe.py             100      0   100%
+app\services\__init__.py            0      0   100%
+app\services\equipment.py          24      0   100%
+app\services\llm.py                66      0   100%
+app\services\nutrition.py          88      0   100%
+app\services\recipe_engine.py     103      0   100%
+app\services\tts.py                45      0   100%
+-------------------------------------------------------------
+TOTAL                             529      0   100%
+55 passed in 1.92s

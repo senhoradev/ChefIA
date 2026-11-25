@@ -1,0 +1,185 @@
+from enum import Enum
+
+from pydantic import BaseModel, Field
+
+
+class Equipment(str, Enum):
+    airfryer = "airfryer"
+    pressure_cooker = "pressure_cooker"
+
+
+# ---------- Entrada ----------
+
+
+class IngredientIn(BaseModel):
+    name: str = Field(min_length=2, max_length=80, examples=["peito de frango cru"])
+    grams: float = Field(gt=0, le=5000, examples=[400])
+
+
+class Goal(BaseModel):
+    protein_g_per_serving: float = Field(
+        ge=10, le=100, description="Meta de proteína por porção, em gramas."
+    )
+    calories_kcal_per_serving: float | None = Field(
+        default=None,
+        ge=150,
+        le=1500,
+        description="Meta opcional de calorias por porção (aceita variação de 10%).",
+    )
+
+
+class AdaptRequest(BaseModel):
+    recipe_text: str = Field(
+        min_length=3,
+        max_length=2000,
+        description="Receita tradicional ou ideia de prato a ser adaptada.",
+    )
+    equipment: Equipment
+    servings: int = Field(default=1, ge=1, le=12)
+    goal: Goal
+    ingredients: list[IngredientIn] = Field(
+        min_length=1,
+        max_length=30,
+        description="Ingredientes disponíveis, com o peso total para todas as porções.",
+    )
+
+    model_config = {
+        "json_schema_extra": {
+            "examples": [
+                {
+                    "recipe_text": "Strogonoff de frango cremoso",
+                    "equipment": "pressure_cooker",
+                    "servings": 2,
+                    "goal": {"protein_g_per_serving": 45, "calories_kcal_per_serving": 300},
+                    "ingredients": [
+                        {"name": "peito de frango cru", "grams": 400},
+                        {"name": "cebola", "grams": 80},
+                        {"name": "tomate", "grams": 100},
+                        {"name": "creme de leite", "grams": 100},
+                    ],
+                }
+            ]
+        }
+    }
+
+
+# ---------- Rascunho do LLM (sem restrições, para o response_schema do Gemini) ----------
+
+
+class DraftIngredient(BaseModel):
+    name: str
+    grams: float
+
+
+class DraftStep(BaseModel):
+    text: str
+    minutes: int | None = None
+
+
+class Substitution(BaseModel):
+    original: str
+    replacement: str
+    reason: str
+
+
+class RecipeDraft(BaseModel):
+    title: str
+    ingredients: list[DraftIngredient]
+    substitutions: list[Substitution]
+    steps: list[DraftStep]
+    equipment_notes: list[str]
+
+
+# ---------- Nutrição ----------
+
+
+class Macros(BaseModel):
+    calories_kcal: float
+    protein_g: float
+    fat_g: float
+    carbs_g: float
+    fiber_g: float
+
+
+class IngredientNutrition(BaseModel):
+    name: str
+    grams: float
+    matched_food: str | None = None
+    food_id: int | None = None
+    macros: Macros | None = None
+
+
+class NutritionReport(BaseModel):
+    source: str = "TACO (Unicamp)"
+    total: Macros
+    per_serving: Macros
+    items: list[IngredientNutrition]
+    unmatched: list[str]
+
+
+class GoalCheck(BaseModel):
+    protein_ok: bool
+    protein_delta_g: float
+    calories_ok: bool | None = None
+    calories_delta_kcal: float | None = None
+
+
+# ---------- Saída ----------
+
+
+class RecipeStep(BaseModel):
+    order: int
+    text: str
+    minutes: int | None = None
+
+
+class RecipeResponse(BaseModel):
+    id: str
+    title: str
+    equipment: Equipment
+    equipment_label: str
+    servings: int
+    ingredients: list[DraftIngredient]
+    substitutions: list[Substitution]
+    steps: list[RecipeStep]
+    equipment_notes: list[str]
+    nutrition: NutritionReport
+    goal_check: GoalCheck
+    warnings: list[str]
+    disclaimer: str
+    generated_by: str
+    audio_url: str | None = None
+
+
+class AudioResponse(BaseModel):
+    recipe_id: str
+    audio_url: str
+    format: str = "wav"
+    script_chars: int
+
+
+# ---------- Catálogos ----------
+
+
+class FoodOut(BaseModel):
+    id: int
+    name: str
+    category: str
+    per_100g: Macros
+    score: float
+
+
+class CookingGuideline(BaseModel):
+    category: str
+    food: str
+    temperature_c: list[int] | None = None
+    pressure: str | None = None
+    minutes: list[int]
+    tips: str
+
+
+class EquipmentOut(BaseModel):
+    id: Equipment
+    label: str
+    notes: list[str]
+    guidelines: list[CookingGuideline]

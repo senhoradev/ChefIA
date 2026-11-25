@@ -1,0 +1,106 @@
+{
+  "_aviso": "Referências dos manuais Philco BFR05PI e Mondial PE-38; tempos de pressão contam após atingir pressão/temperatura. Valores dependem do modelo, quantidade e espessura; confirme o ponto do alimento.",
+  "airfryer": {
+    "label": "Airfryer",
+    "notes": [
+      "Referência: manual Philco BFR05PI, tabela de preparo; os tempos variam com tamanho, quantidade e preferência.",
+      "Não sobrecarregar a cesta: o ar precisa circular.",
+      "Aves devem atingir pelo menos 74 °C no centro."
+    ],
+    "guidelines": [
+      {
+        "category": "aves",
+        "food": "peito de frango (100–500 g)",
+        "temperature_c": [
+          180,
+          180
+        ],
+        "minutes": [
+          18,
+          22
+        ],
+        "tips": "Faixa do manual Philco BFR05PI; verifique 74 °C no centro."
+      },
+      {
+        "category": "carnes",
+        "food": "filé ou medalhão de carne (100–500 g)",
+        "temperature_c": [
+          180,
+          190
+        ],
+        "minutes": [
+          10,
+          18
+        ],
+        "tips": "Filé: 180 °C por 12–18 min; medalhão: 190 °C por 10–18 min, conforme manual Philco BFR05PI."
+      },
+      {
+        "category": "aves",
+        "food": "coxas de frango (100–500 g)",
+        "temperature_c": [
+          180,
+          180
+        ],
+        "minutes": [
+          22,
+          28
+        ],
+        "tips": "Faixa do manual Philco BFR05PI; verifique o cozimento junto ao osso."
+      }
+    ]
+  },
+  "pressure_cooker": {
+    "label": "Panela de pressão elétrica",
+    "notes": [
+      "Referência: manual Mondial PE-38; tempos contam após atingir temperatura e pressão ideais, sem incluir o aquecimento inicial.",
+      "Proteínas magras ficam secas se passarem do tempo: prefira a faixa mínima.",
+      "Aves e carnes devem atingir pelo menos 74 °C no centro."
+    ],
+    "guidelines": [
+      {
+        "category": "aves",
+        "food": "frango (programa Frango)",
+        "pressure": "alta",
+        "minutes": [
+          10,
+          25
+        ],
+        "tips": "Faixa mínima–máxima do programa no manual Mondial PE-38."
+      },
+      {
+        "category": "carnes",
+        "food": "carne (programa Carne)",
+        "pressure": "alta",
+        "minutes": [
+          20,
+          90
+        ],
+        "tips": "Faixa mínima–máxima do programa no manual Mondial PE-38; o corte define o tempo adequado."
+      },
+      {
+        "category": "grãos",
+        "food": "arroz branco",
+        "pressure": "alta",
+        "minutes": [
+          8,
+          20
+        ],
+        "tips": "Faixa mínima–máxima do programa Arroz no manual Mondial PE-38; programa padrão: 10 min."
+      },
+      {
+        "category": "leguminosas",
+        "food": "feijão carioca sem demolho",
+        "pressure": "alta",
+        "minutes": [
+          20,
+          60
+        ],
+        "tips": "Faixa mínima–máxima do programa Feijão no manual Mondial PE-38; o manual não especifica demolho."
+      }
+    ]
+  },
+  "_fontes": {
+    "airfryer": "Philco, Manual Fritadeira Air Fry Digital 5,5L BFR05PI, tabela de preparo (p. 7): https://philco.vteximg.com.br/arquivos/Manual_FRITADEIRA_AIR_FRY_DIG_5.5L_BFR05PI_.pdf",
+    "pressure_cooker": "Mondial, Manual PE-38, tabela de tempos dos menus (p. 6): https://manuais.emondial.com/Manual-PE-38.pdf"
+  }
+}

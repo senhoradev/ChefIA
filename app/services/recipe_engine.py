@@ -1,0 +1,202 @@
+import re
+import uuid
+from pathlib import Path
+
+from app.schemas.recipe import (
+    AdaptRequest,
+    AudioResponse,
+    Goal,
+    GoalCheck,
+    Macros,
+    RecipeResponse,
+    RecipeStep,
+)
+from app.services.equipment import EquipmentCatalog
+from app.services.llm import LLMClient, LLMError, RecipeContext
+from app.services.nutrition import FoodTable
+from app.services.tts import TTSClient
+
+DISCLAIMER = (
+    "Valores estimados com a tabela TACO, no peso e estado (cru ou cozido) informados. "
+    "Não substitui orientação de nutricionista. Aves e carnes devem atingir pelo menos 74 °C no centro."
+)
+
+PROTEIN_TOLERANCE = 0.95
+CALORIES_TOLERANCE = 0.10
+
+
+class RecipeNotFound(KeyError):
+    pass
+
+
+def evaluate_goal(per_serving: Macros, goal: Goal) -> GoalCheck:
+    protein_delta = round(per_serving.protein_g - goal.protein_g_per_serving, 1)
+    check = GoalCheck(
+        protein_ok=per_serving.protein_g >= goal.protein_g_per_serving * PROTEIN_TOLERANCE,
+        protein_delta_g=protein_delta,
+    )
+    if goal.calories_kcal_per_serving:
+        target = goal.calories_kcal_per_serving
+        delta = round(per_serving.calories_kcal - target, 1)
+        check.calories_delta_kcal = delta
+        check.calories_ok = abs(delta) <= target * CALORIES_TOLERANCE
+    return check
+
+
+def goal_feedback(per_serving: Macros, goal: Goal, check: GoalCheck) -> str | None:
+    """Texto de correção para o LLM quando a versão gerada errou a meta."""
+    parts = []
+    if not check.protein_ok:
+        parts.append(
+            f"a receita entrega {per_serving.protein_g:g} g de proteína por porção e a meta é "
+            f"{goal.protein_g_per_serving:g} g: aumente a proteína magra (ex.: mais peito de frango, "
+            "claras, iogurte desnatado) ou troque ingredientes gordurosos"
+        )
+    if check.calories_ok is False:
+        direction = "reduza" if check.calories_delta_kcal > 0 else "aumente"
+        parts.append(
+            f"a receita entrega {per_serving.calories_kcal:g} kcal por porção e a meta é "
+            f"{goal.calories_kcal_per_serving:g} kcal: {direction} as calorias"
+        )
+    if not parts:
+        return None
+    return "A tentativa anterior errou a meta: " + "; ".join(parts) + "."
+
+
+def build_warnings(
+    unmatched: list[str],
+    check: GoalCheck,
+    per_serving: Macros | None = None,
+    goal: Goal | None = None,
+) -> list[str]:
+    warnings = []
+    if unmatched:
+        warnings.append(
+            "Sem correspondência na TACO: "
+            + ", ".join(unmatched)
+            + ". Esses itens ficaram fora dos totais."
+        )
+    if not check.protein_ok:
+        warnings.append(
+            f"Meta de proteína não atingida: faltam {abs(check.protein_delta_g):g} g por porção"
+            + (
+                f" ({per_serving.protein_g:g} g de {goal.protein_g_per_serving:g} g)."
+                if per_serving and goal
+                else "."
+            )
+        )
+    if check.calories_ok is False:
+        warnings.append(
+            f"Calorias fora da meta em {check.calories_delta_kcal:+g} kcal por porção."
+        )
+    return warnings
+
+
+class RecipeEngine:
+    def __init__(
+        self,
+        foods: FoodTable,
+        equipment: EquipmentCatalog,
+        llm: LLMClient,
+        tts: TTSClient,
+        audio_dir: Path,
+    ):
+        self.foods = foods
+        self.equipment = equipment
+        self.llm = llm
+        self.tts = tts
+        self.audio_dir = Path(audio_dir)
+        self.audio_dir.mkdir(parents=True, exist_ok=True)
+        self._recipes: dict[str, RecipeResponse] = {}
+
+    def adapt(self, req: AdaptRequest) -> RecipeResponse:
+        base = self.foods.calculate(
+            [(i.name, i.grams) for i in req.ingredients], req.servings
+        )
+        ctx = RecipeContext(
+            request=req,
+            base_nutrition=base,
+            equipment_label=self.equipment.label(req.equipment),
+            guidelines_text=self.equipment.as_prompt_text(req.equipment),
+        )
+        draft, nutrition, check = self._generate(ctx, req)
+
+        recipe = RecipeResponse(
+            id=uuid.uuid4().hex[:10],
+            title=draft.title,
+            equipment=req.equipment,
+            equipment_label=ctx.equipment_label,
+            servings=req.servings,
+            ingredients=draft.ingredients,
+            substitutions=draft.substitutions,
+            steps=[
+                RecipeStep(order=n, text=s.text, minutes=s.minutes)
+                for n, s in enumerate(draft.steps, start=1)
+            ],
+            equipment_notes=draft.equipment_notes,
+            nutrition=nutrition,
+            goal_check=check,
+            warnings=build_warnings(nutrition.unmatched, check, nutrition.per_serving, req.goal),
+            disclaimer=DISCLAIMER,
+            generated_by=self.llm.name,
+        )
+        self._recipes[recipe.id] = recipe
+        return recipe
+
+    def _attempt(self, ctx: RecipeContext, req: AdaptRequest):
+        draft = self.llm.generate_recipe(ctx)
+        if not draft.ingredients or not draft.steps:
+            raise LLMError("O modelo devolveu uma receita sem ingredientes ou sem passos.")
+        nutrition = self.foods.calculate(
+            [(i.name, i.grams) for i in draft.ingredients], req.servings
+        )
+        return draft, nutrition, evaluate_goal(nutrition.per_serving, req.goal)
+
+    def _generate(self, ctx: RecipeContext, req: AdaptRequest):
+        """Gera a receita; se errar a meta, pede uma correção ao LLM com os números reais."""
+        best = self._attempt(ctx, req)
+        feedback = goal_feedback(best[1].per_serving, req.goal, best[2])
+        if feedback:
+            ctx.feedback = feedback
+            try:
+                retry = self._attempt(ctx, req)
+            except LLMError:
+                return best
+            # fica com a tentativa mais próxima da meta de proteína
+            if abs(retry[2].protein_delta_g) < abs(best[2].protein_delta_g):
+                best = retry
+        return best
+
+    def get(self, recipe_id: str) -> RecipeResponse:
+        try:
+            return self._recipes[recipe_id]
+        except KeyError:
+            raise RecipeNotFound(recipe_id) from None
+
+    @staticmethod
+    def narration_script(recipe: RecipeResponse) -> str:
+        n = recipe.servings
+        portions = f"{n} porção" if n == 1 else f"{n} porções"
+        ingredients = ", ".join(f"{i.grams:g} gramas de {i.name}" for i in recipe.ingredients)
+        parts = [
+            f"{recipe.title}. Preparo na {recipe.equipment_label}, para {portions}.",
+            f"Ingredientes: {ingredients}.",
+        ]
+        total = len(recipe.steps)
+        for step in recipe.steps:
+            text = re.sub(r"^\s*\d+\s*[.)\-:]\s*", "", step.text)
+            line = f"Passo {step.order} de {total}. {text}"
+            if step.minutes:
+                line += f" Tempo: {step.minutes} minutos."
+            parts.append(line)
+        parts.append("Bom apetite.")
+        return "\n\n".join(parts)
+
+    def generate_audio(self, recipe_id: str) -> AudioResponse:
+        recipe = self.get(recipe_id)
+        script = self.narration_script(recipe)
+        wav = self.tts.synthesize(script)
+        (self.audio_dir / f"{recipe.id}.wav").write_bytes(wav)
+        url = f"/static/audio/{recipe.id}.wav"
+        recipe.audio_url = url
+        return AudioResponse(recipe_id=recipe.id, audio_url=url, script_chars=len(script))

@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ChefIA</title>
+  <link rel="stylesheet" href="/static/css/theme.css">
+</head>
+<body>
+<main>
+  <h1>ChefIA</h1>
+  <p class="lead">Ajuste uma receita à sua meta de proteína, com tempos calibrados para airfryer ou panela de pressão elétrica.</p>
+  <p class="links"><a href="/docs">Documentação da API</a></p>
+
+  <div id="error" class="error" role="alert" hidden></div>
+
+  <form id="form" class="panel" novalidate>
+    <div class="grid">
+      <div class="full">
+        <label for="recipe">Receita ou ideia</label>
+        <textarea id="recipe" required>Strogonoff de frango cremoso</textarea>
+      </div>
+      <div>
+        <label for="equipment">Equipamento</label>
+        <select id="equipment">
+          <option value="pressure_cooker">Panela de pressão elétrica</option>
+          <option value="airfryer">Airfryer</option>
+        </select>
+      </div>
+      <div>
+        <label for="servings">Porções</label>
+        <input id="servings" type="number" min="1" max="12" value="2">
+      </div>
+      <div>
+        <label for="protein">Proteína por porção (g)</label>
+        <input id="protein" type="number" min="10" max="100" value="45">
+      </div>
+      <div>
+        <label for="calories">Calorias por porção (kcal)</label>
+        <input id="calories" type="number" min="150" max="1500" value="300">
+        <span class="hint">Deixe em branco se não tiver meta.</span>
+      </div>
+    </div>
+
+    <h3>Ingredientes</h3>
+    <p class="hint">Informe o peso total para todas as porções, em gramas.</p>
+    <div id="ingredients"></div>
+    <div class="actions">
+      <button type="button" id="add" class="quiet">Adicionar ingrediente</button>
+      <button type="submit" id="submit">Adaptar receita</button>
+    </div>
+  </form>
+
+  <section id="result" hidden></section>
+</main>
+
+<script>
+const $ = (sel, root = document) => root.querySelector(sel);
+
+function el(tag, props = {}, ...kids) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key === "class") node.className = value;
+    else if (key === "text") node.textContent = value;
+    else node.setAttribute(key, value);
+  }
+  for (const kid of kids.flat()) if (kid != null) node.append(kid);
+  return node;
+}
+
+const EXAMPLE = [
+  ["peito de frango cru", 400],
+  ["cebola", 80],
+  ["tomate", 100],
+  ["creme de leite", 100],
+];
+
+function addRow(name = "", grams = "") {
+  const row = el("div", { class: "ing-row" },
+    el("input", { type: "text", placeholder: "Alimento", "aria-label": "Nome do ingrediente", value: name }),
+    el("input", { type: "number", min: "1", max: "5000", placeholder: "g", "aria-label": "Gramas", value: grams }),
+    el("button", { type: "button", class: "quiet", text: "Remover" }),
+  );
+  $("button", row).addEventListener("click", () => row.remove());
+  $("#ingredients").append(row);
+}
+EXAMPLE.forEach(([n, g]) => addRow(n, g));
+$("#add").addEventListener("click", () => addRow());
+
+function showError(message) {
+  const box = $("#error");
+  box.textContent = message;
+  box.hidden = !message;
+  if (message) box.scrollIntoView({ block: "nearest" });
+}
+
+function formatApiError(data, status) {
+  if (Array.isArray(data?.detail)) {
+    return data.detail.map(d => `${d.loc.slice(1).join(" > ")}: ${d.msg}`).join("\n");
+  }
+  return data?.detail || `Erro ${status} ao falar com a API.`;
+}
+
+function payload() {
+  const calories = $("#calories").value;
+  return {
+    recipe_text: $("#recipe").value.trim(),
+    equipment: $("#equipment").value,
+    servings: Number($("#servings").value),
+    goal: {
+      protein_g_per_serving: Number($("#protein").value),
+      calories_kcal_per_serving: calories ? Number(calories) : null,
+    },
+    ingredients: [...document.querySelectorAll(".ing-row")]
+      .map(row => {
+        const [name, grams] = row.querySelectorAll("input");
+        return { name: name.value.trim(), grams: Number(grams.value) };
+      })
+      .filter(i => i.name || i.grams),
+  };
+}
+
+/* barra de fome: 10 blocos proporcionais à meta */
+function meter(label, value, goal, unit, ok) {
+  const filled = Math.max(0, Math.min(10, Math.round((value / goal) * 10)));
+  const cells = Array.from({ length: 10 }, (_, i) => el("span", { class: "cell" + (i < filled ? " on" : "") }));
+  return el("div", { class: "meter" + (ok ? "" : " bad") },
+    el("span", { class: "name", text: label }),
+    el("span", { class: "bar", role: "img", "aria-label": `${value} de ${goal} ${unit}` }, cells),
+    el("span", { class: "value", text: `${value} de ${goal} ${unit}` }),
+  );
+}
+
+function renderRecipe(r) {
+  const goal = lastPayload.goal;
+  const per = r.nutrition.per_serving;
+  const macroRows = [
+    ["Calorias", `${per.calories_kcal} kcal`],
+    ["Proteína", `${per.protein_g} g`],
+    ["Gordura", `${per.fat_g} g`],
+    ["Carboidratos", `${per.carbs_g} g`],
+    ["Fibra", `${per.fiber_g} g`],
+  ];
+
+  const root = $("#result");
+  root.replaceChildren(
+    el("div", { class: "panel" },
+      el("div", { class: "result-head" },
+        el("h2", { text: r.title }),
+        el("span", { class: "tag", text: `${r.equipment_label}, ${r.servings} ${r.servings === 1 ? "porção" : "porções"}` }),
+      ),
+      meter("Proteína", per.protein_g, goal.protein_g_per_serving, "g", r.goal_check.protein_ok),
+      goal.calories_kcal_per_serving
+        ? meter("Calorias", per.calories_kcal, goal.calories_kcal_per_serving, "kcal", r.goal_check.calories_ok !== false)
+        : null,
+      r.warnings.map(w => el("p", { class: "warning", text: w })),
+
+      el("h3", { text: "Tabela nutricional por porção" }),
+      el("table", {},
+        el("tbody", {}, macroRows.map(([k, v]) => el("tr", {}, el("th", { text: k }), el("td", { class: "num", text: v })))),
+      ),
+
+      el("h3", { text: "Ingredientes" }),
+      el("ul", { class: "plain" }, r.ingredients.map(i => el("li", { text: `${i.grams} g de ${i.name}` }))),
+
+      r.substitutions.length ? el("h3", { text: "Substituições" }) : null,
+      r.substitutions.length
+        ? el("ul", { class: "plain" }, r.substitutions.map(s => el("li", { text: `${s.original} por ${s.replacement}. ${s.reason}` })))
+        : null,
+
+      el("h3", { text: "Passo a passo" }),
+      el("ol", { class: "steps" }, r.steps.map(s =>
+        el("li", {}, s.text, s.minutes ? el("span", { class: "minutes", text: ` (${s.minutes} min)` }) : null))),
+
+      r.equipment_notes.length ? el("h3", { text: "Notas do equipamento" }) : null,
+      r.equipment_notes.length ? el("ul", { class: "plain" }, r.equipment_notes.map(n => el("li", { text: n }))) : null,
+
+      el("div", { class: "actions" },
+        el("button", { type: "button", id: "audio-btn", text: "Ouvir passo a passo" })),
+      el("div", { id: "audio-slot" }),
+      el("p", { class: "disclaimer", text: r.disclaimer }),
+    ),
+  );
+  root.hidden = false;
+  $("#audio-btn").addEventListener("click", () => loadAudio(r.id));
+  root.scrollIntoView({ block: "start" });
+}
+
+async function loadAudio(id) {
+  const btn = $("#audio-btn");
+  btn.disabled = true;
+  btn.textContent = "Gerando áudio…";
+  showError("");
+  try {
+    const res = await fetch(`/recipes/${id}/audio`, { method: "POST" });
+    const data = await res.json();
+    if (!res.ok) throw new Error(formatApiError(data, res.status));
+    const audio = el("audio", { controls: "", src: `${data.audio_url}?t=${Date.now()}`, "aria-label": "Passo a passo em áudio" });
+    $("#audio-slot").replaceChildren(audio);
+    audio.play().catch(() => {});
+  } catch (err) {
+    showError(err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Ouvir passo a passo";
+  }
+}
+
+let lastPayload = null;
+
+$("#form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  showError("");
+  const submit = $("#submit");
+  submit.disabled = true;
+  submit.textContent = "Adaptando…";
+  try {
+    lastPayload = payload();
+    const res = await fetch("/recipes/adapt", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(lastPayload),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(formatApiError(data, res.status));
+    renderRecipe(data);
+  } catch (err) {
+    showError(err.message);
+  } finally {
+    submit.disabled = false;
+    submit.textContent = "Adaptar receita";
+  }
+});
+</script>
+
+<!-- DEMO DE APRESENTAÇÃO. Para remover: apague esta linha e a pasta app/static/demo -->
+<script src="/static/demo/demo.js"></script>
+</body>
+</html>

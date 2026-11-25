@@ -1,93 +1,97 @@
-# Safira Cunha
+# ChefIA
 
+An API that adapts a recipe to a **protein (and calorie) goal per serving**, with cooking times calibrated for an **air fryer** or an **electric pressure cooker**. It can also read the steps aloud, for hands-free cooking.
 
+**Core idea:** nutrition is calculated by code from the Brazilian TACO table. The AI only writes the recipe text and never invents numbers.
 
-## Getting started
+## Problem
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+Traditional recipes rarely hit a protein goal, and published cooking times are for stoves and ovens. People who train or track macros, and cook with an air fryer or pressure cooker, adapt recipes by trial and error and estimate nutrition by hand.
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+## Quick start (Windows PowerShell)
 
-## Add your files
-
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
-```
-cd existing_repo
-git remote add origin https://gitlab.com/jala-university1/cohort-4/PT.CSAI-353.GA.T2.26.M3/SA/capstone/safira-cunha.git
-git branch -M main
-git push -uf origin main
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Copy-Item .env.example .env
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
 ```
 
-## Integrate with your tools
+Open `http://127.0.0.1:8000/`. The default `.env` uses the **mock** AI and voice, so no API key is needed.
 
-* [Set up project integrations](https://gitlab.com/jala-university1/cohort-4/PT.CSAI-353.GA.T2.26.M3/SA/capstone/safira-cunha/-/settings/integrations)
+To use Gemini, set `LLM_PROVIDER=gemini` and/or `TTS_PROVIDER=gemini` and `GEMINI_API_KEY=...` in `.env`, then restart.
 
-## Collaborate with your team
+## API
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+| Method and path | What it does |
+|---|---|
+| `POST /recipes/adapt` | Adapt a recipe to the goal and equipment. Returns the recipe, nutrition, goal check and warnings |
+| `GET /recipes/{id}` | Fetch a generated recipe |
+| `POST /recipes/{id}/audio` | Generate the step-by-step as a WAV file |
+| `GET /foods/search?q=` | Search the TACO table |
+| `GET /equipment` | Cooking ranges per equipment |
+| `GET /health` | App status and active providers (mock or Gemini) |
 
-## Test and Deploy
+Example body for `POST /recipes/adapt`:
 
-Use the built-in continuous integration in GitLab.
+```json
+{
+  "recipe_text": "Creamy chicken stroganoff",
+  "equipment": "pressure_cooker",
+  "servings": 2,
+  "goal": { "protein_g_per_serving": 45, "calories_kcal_per_serving": 300 },
+  "ingredients": [
+    { "name": "peito de frango cru", "grams": 400 },
+    { "name": "cebola", "grams": 80 },
+    { "name": "creme de leite", "grams": 100 }
+  ]
+}
+```
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+## How data is handled
 
-***
+1. **Validate** with Pydantic (limits on goal, servings and ingredients). Invalid input returns 422 before any AI call.
+2. **Match** each ingredient name to a TACO food with fuzzy text matching (minimum score 0.6). Items below the threshold are reported as unmatched and left out of the totals.
+3. **Calculate** macros: `grams / 100 x value per 100 g`, summed and divided by servings.
+4. **Ask the AI** for an adapted recipe, giving it the goal, the calculated macros and the equipment ranges.
+5. **Recalculate** the macros of the AI's ingredient list and **check the goal**. If it is missed, the AI gets one correction request with the real numbers.
+6. **Respond** with the recipe, the nutrition table, warnings and a disclaimer.
 
-# Editing this README
+| Done by code | Done by the AI |
+|---|---|
+| Validation, food matching, all nutrition numbers, goal check | Substitutions, title, step-by-step text, speech (TTS) |
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+## Tests
 
-## Suggestions for a good README
+```powershell
+.\.venv\Scripts\python.exe -m pytest -v
+.\.venv\Scripts\python.exe -m pytest --cov=app --cov-report=term-missing
+```
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+55 tests pass in about 1.3 s with 100% line coverage, including 17 integration tests that run the real TACO data through HTTP, the engine and the AI clients. No test needs the network or an API key. Details and results: [`docs/testing.md`](docs/testing.md).
 
-## Name
-Choose a self-explaining name for your project.
+## Project layout
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+```
+app/
+  api/routes/        HTTP endpoints
+  schemas/           Pydantic models (input, output, AI draft)
+  services/          nutrition, equipment, llm, tts, recipe_engine
+  data/              taco.csv, equipment_profiles.json
+  static/            web interface (index.html), theme, generated audio
+  dependencies.py    chooses mock or Gemini from .env
+tests/               unit, API, resilience and integration tests
+docs/                architecture, testing, evidence
+```
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+## Presentation demo
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+The home page has a **"API por dentro"** button that opens an animated walkthrough of a real request (file, function and data at each step). It is isolated in `app/static/demo/`. To remove it, delete that folder and the `<script src="/static/demo/demo.js">` line at the end of `app/static/index.html`.
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+## Known limits and next steps
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+- The Gemini integration works but can be slow, so it is not production-ready. The mock is the default.
+- Fuzzy matching sometimes picks the wrong food (for example "tomato purée" for "tomato"). Better matching and a user confirmation step are planned.
+- Cooking times written by the AI are not yet validated against the equipment table.
+- Recipes are kept in memory only. Next: a database, logging, authentication and rate limits.
+- Nutrition values are estimates. This is not medical advice.
