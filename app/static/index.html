@@ -15,6 +15,8 @@
   <div id="error" class="error" role="alert" hidden></div>
 
   <form id="form" class="panel" novalidate>
+    <div class="titlebar">Adaptar receita</div>
+    <div class="body">
     <div class="grid">
       <div class="full">
         <label for="recipe">Receita ou ideia</label>
@@ -48,6 +50,7 @@
     <div class="actions">
       <button type="button" id="add" class="quiet">Adicionar ingrediente</button>
       <button type="submit" id="submit">Adaptar receita</button>
+    </div>
     </div>
   </form>
 
@@ -120,7 +123,7 @@ function payload() {
   };
 }
 
-/* barra de fome: 10 blocos proporcionais à meta */
+/* barra de progresso: 10 blocos quadrados proporcionais à meta */
 function meter(label, value, goal, unit, ok) {
   const filled = Math.max(0, Math.min(10, Math.round((value / goal) * 10)));
   const cells = Array.from({ length: 10 }, (_, i) => el("span", { class: "cell" + (i < filled ? " on" : "") }));
@@ -145,6 +148,8 @@ function renderRecipe(r) {
   const root = $("#result");
   root.replaceChildren(
     el("div", { class: "panel" },
+      el("div", { class: "titlebar", text: "Receita adaptada" }),
+      el("div", { class: "body" },
       el("div", { class: "result-head" },
         el("h2", { text: r.title }),
         el("span", { class: "tag", text: `${r.equipment_label}, ${r.servings} ${r.servings === 1 ? "porção" : "porções"}` }),
@@ -179,6 +184,7 @@ function renderRecipe(r) {
         el("button", { type: "button", id: "audio-btn", text: "Ouvir passo a passo" })),
       el("div", { id: "audio-slot" }),
       el("p", { class: "disclaimer", text: r.disclaimer }),
+      ),
     ),
   );
   root.hidden = false;

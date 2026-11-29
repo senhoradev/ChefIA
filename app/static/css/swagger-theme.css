@@ -1,49 +1,54 @@
-@import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=Silkscreen&display=swap');
+/* Swagger no tema Windows XP, de propósito simples: fundo cinza, texto preto,
+   fonte do sistema, cantos retos e cores de método com bom contraste.
+   Os blocos de código ficam como no Swagger original (fundo escuro, texto claro). */
 
 :root {
-  --black: #0a0c09;
-  --panel: #12170f;
-  --panel-2: #1a2116;
-  --grass: #5fa93a;
-  --grass-hi: #8fd14f;
-  --grass-lo: #2f6b1f;
-  --dirt: #6b4a2b;
-  --gold: #e3b94f;
-  --ink: #dff3cf;
-  --muted: #93a784;
-  --danger: #e0674f;
+  --face: #ece9d8;
+  --btn: #d4d0c8;
+  --font: Tahoma, "Segoe UI", Verdana, system-ui, sans-serif;
 }
 
-html { background: var(--black); }
-body {
-  margin: 0;
-  background-color: var(--black);
-  background-image:
-    linear-gradient(rgba(95,169,58,.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(95,169,58,.05) 1px, transparent 1px);
-  background-size: 32px 32px;
-}
-/* faixa de bloco de grama no topo */
+html, body { background: #c0c0c0; }
+body { margin: 0; padding: 24px 12px 48px; }
+
+/* barra de título da janela */
 body::before {
-  content: "";
+  content: "ChefIA - Documentação da API";
   display: block;
-  height: 28px;
-  background:
-    repeating-linear-gradient(90deg, #6fb844 0 16px, #5fa93a 16px 32px) top / 100% 14px no-repeat,
-    repeating-linear-gradient(90deg, #7a5230 0 16px, #6b4a2b 16px 32px) bottom / 100% 14px no-repeat;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 6px 10px;
+  font: 700 1rem var(--font);
+  color: #fff;
+  text-shadow: 1px 1px 0 #00184f;
+  background: linear-gradient(180deg, #3a82f6 0%, #0054e3 12%, #0050d8 70%, #0043c0 100%);
+  border: 1px solid #002a8f;
+  border-bottom: 0;
 }
 
+#swagger-ui {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding-bottom: 24px;
+  background: var(--face);
+  border: 1px solid #002a8f;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, .35);
+}
+
+.swagger-ui * { border-radius: 0 !important; }
+
+/* fonte e cor de texto */
 .swagger-ui,
+.swagger-ui .info,
 .swagger-ui .info .title,
 .swagger-ui .info p,
 .swagger-ui .info li,
-.swagger-ui .info a,
 .swagger-ui .markdown p,
 .swagger-ui .markdown li,
-.swagger-ui .opblock-tag {
+.swagger-ui .opblock-tag,
+.swagger-ui .opblock .opblock-summary-path,
+.swagger-ui .opblock .opblock-summary-description,
 .swagger-ui .opblock-description-wrapper p,
-.swagger-ui .opblock-external-docs-wrapper p,
-.swagger-ui .opblock-title_normal p,
 .swagger-ui .opblock .opblock-section-header h4,
 .swagger-ui .opblock .opblock-section-header label,
 .swagger-ui .parameter__name,
@@ -60,113 +65,58 @@ body::before {
 .swagger-ui .model,
 .swagger-ui .model-title,
 .swagger-ui .prop-type,
-.swagger-ui .scheme-container .schemes > label {
-  font-family: 'Chakra Petch', system-ui, sans-serif !important;
-  font-weight: 400 !important;
-  color: var(--ink) !important;
+.swagger-ui .btn,
+.swagger-ui select,
+.swagger-ui input,
+.swagger-ui textarea {
+  font-family: var(--font) !important;
+  color: #000;
 }
+.swagger-ui { font-size: 16px; }
+.swagger-ui .info .title { font-size: 2.2rem; font-weight: 700; }
+.swagger-ui .info p, .swagger-ui .markdown p { font-size: 1rem; line-height: 1.5; }
+.swagger-ui .opblock-tag { font-size: 1.35rem; border-bottom: 1px solid #808080; }
+.swagger-ui .opblock-tag small { color: #3c3c3c; }
+.swagger-ui a, .swagger-ui .info a { color: #0033cc; }
 
-.swagger-ui { font-size: 18px; }
-.swagger-ui .info .title { font-size: 3.2rem; line-height: 1.05; }
-.swagger-ui .info .title small { background: var(--grass); color: var(--black) !important; }
-.swagger-ui .info .title small pre { color: var(--black) !important; }
-.swagger-ui .info p { font-size: 1.15rem; line-height: 1.5; }
-.swagger-ui .info code, .swagger-ui .markdown code { background: var(--panel-2); color: var(--grass-hi); border-radius: 0; }
+.swagger-ui .scheme-container { background: var(--face); box-shadow: none; border-bottom: 1px solid #808080; }
 
-.swagger-ui * { border-radius: 0 !important; }
-
-.swagger-ui .scheme-container {
-  background: var(--panel);
-  box-shadow: none;
-  border-bottom: 4px solid var(--grass);
-}
-
-/* tags */
-.swagger-ui .opblock-tag {
-  border-bottom: 3px solid var(--grass-lo);
-  font-size: 1.7rem;
-}
-.swagger-ui .opblock-tag:hover { background: var(--panel); }
-.swagger-ui .opblock-tag small { color: var(--muted) !important; }
-
-/* blocos de operação */
-.swagger-ui .opblock {
-  background: var(--panel);
-  border: 3px solid var(--grass);
-  box-shadow: 5px 5px 0 #000;
-  margin: 0 0 18px;
-}
-.swagger-ui .opblock.opblock-post { border-color: var(--gold); }
-.swagger-ui .opblock.opblock-get { border-color: var(--grass); }
+/* operações: caixa branca, borda reta, método com cor escura */
+.swagger-ui .opblock { background: #ffffff; border: 1px solid #808080; box-shadow: none; margin: 0 0 14px; }
 .swagger-ui .opblock .opblock-summary { border-bottom: 0; }
-.swagger-ui .opblock .opblock-summary-method {
-  font-family: 'Silkscreen', monospace !important;
-  font-weight: 400;
-  background: var(--grass);
-  color: var(--black) !important;
-  text-shadow: none;
-  min-width: 76px;
-}
-.swagger-ui .opblock.opblock-post .opblock-summary-method { background: var(--gold); }
-.swagger-ui .opblock .opblock-summary-path,
-.swagger-ui .opblock .opblock-summary-path__deprecated {
-  font-family: 'Chakra Petch', system-ui, sans-serif !important;
-  font-size: 1.35rem;
-  color: var(--ink) !important;
-}
-.swagger-ui .opblock .opblock-summary-description { color: var(--muted) !important; font-size: 1.1rem; }
-.swagger-ui .opblock-body, .swagger-ui .opblock .opblock-section-header {
-  background: var(--panel-2);
-  box-shadow: none;
-}
-.swagger-ui .opblock-description-wrapper, .swagger-ui .opblock-external-docs-wrapper { font-size: 1.1rem; }
+.swagger-ui .opblock .opblock-summary-method { color: #fff !important; text-shadow: none; min-width: 72px; font-family: var(--font) !important; }
+.swagger-ui .opblock.opblock-get { border-color: #0054e3; background: #f4f8ff; }
+.swagger-ui .opblock.opblock-get .opblock-summary-method { background: #0054e3; }
+.swagger-ui .opblock.opblock-post { border-color: #1c6e1c; background: #f3faf3; }
+.swagger-ui .opblock.opblock-post .opblock-summary-method { background: #1c6e1c; }
+.swagger-ui .opblock .opblock-summary-path { font-size: 1.1rem; }
+.swagger-ui .opblock .opblock-summary-description { color: #3c3c3c; font-size: 1rem; }
+.swagger-ui .opblock-body, .swagger-ui .opblock .opblock-section-header { box-shadow: none; }
 
-/* formulários */
+/* campos */
 .swagger-ui input[type=text], .swagger-ui input[type=password], .swagger-ui input[type=search],
 .swagger-ui input[type=number], .swagger-ui textarea, .swagger-ui select {
-  background: var(--black) !important;
-  color: var(--ink) !important;
-  border: 3px solid var(--grass-lo) !important;
-  font-family: 'Chakra Petch', system-ui, sans-serif !important;
-  font-size: 1.05rem;
+  background: #fff;
+  border: 1px solid #7f9db9;
+  font-size: 1rem;
 }
-.swagger-ui textarea:focus, .swagger-ui input:focus, .swagger-ui select:focus {
-  outline: 3px solid var(--grass-hi);
-  outline-offset: 0;
-}
+.swagger-ui textarea:focus, .swagger-ui input:focus, .swagger-ui select:focus { outline: 2px solid #0054e3; outline-offset: 0; }
 
-/* botões com relevo de bloco */
+/* botões em relevo */
 .swagger-ui .btn {
-  font-family: 'Silkscreen', monospace !important;
-  font-weight: 400;
-  background: var(--black);
-  color: var(--grass-hi);
-  border: 3px solid var(--grass-hi);
-  box-shadow: 4px 4px 0 #000;
+  background: var(--btn);
+  border: 1px solid #000;
+  box-shadow: inset -1px -1px #404040, inset 1px 1px #ffffff, inset -2px -2px #808080, inset 2px 2px #ece9d8;
+  font-weight: 700;
   transition: none;
 }
-.swagger-ui .btn:hover { background: var(--grass-lo); }
-.swagger-ui .btn:active { transform: translate(4px, 4px); box-shadow: none; }
-.swagger-ui .btn.execute { background: var(--grass); color: var(--black); border-color: var(--black); }
-.swagger-ui .btn.cancel { border-color: var(--danger); color: var(--danger); }
+.swagger-ui .btn:hover { background: #e2dfd2; }
+.swagger-ui .btn:active { box-shadow: inset 1px 1px #404040, inset -1px -1px #ffffff, inset 2px 2px #808080; }
+.swagger-ui .btn.execute { color: #000; }
+.swagger-ui .btn.cancel { color: #b00000; }
 .swagger-ui .btn-group .btn { box-shadow: none; }
 
-/* respostas, tabelas e código */
-.swagger-ui table tbody tr td { color: var(--ink); border-color: var(--grass-lo); }
-.swagger-ui .responses-inner { background: transparent; }
-.swagger-ui .highlight-code > .microlight,
-.swagger-ui .microlight, .swagger-ui .example, .swagger-ui .model-box {
-  background: var(--black) !important;
-  border: 3px solid var(--grass-lo);
-}
-.swagger-ui .microlight, .swagger-ui .microlight span { color: var(--grass-hi) !important; }
-.swagger-ui .response-control-media-type__accept-message { color: var(--grass-hi); }
-.swagger-ui .tab li { border-bottom: 3px solid transparent; }
-.swagger-ui .tab li.active { border-bottom-color: var(--grass); }
-.swagger-ui .loading-container .loading:after { color: var(--ink); font-family: 'Silkscreen', monospace; }
+.swagger-ui table tbody tr td { color: #000; }
+.swagger-ui .errors-wrapper { border: 1px solid #b00000; }
 
-.swagger-ui a, .swagger-ui .info a { color: var(--grass-hi); }
-.swagger-ui .errors-wrapper { background: var(--panel); border: 3px solid var(--danger); }
-
-:focus-visible { outline: 3px solid var(--grass-hi); outline-offset: 2px; }
-
+:focus-visible { outline: 2px dotted #000; outline-offset: 2px; }

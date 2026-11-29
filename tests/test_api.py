@@ -74,7 +74,8 @@ def test_docs_usa_tema_e_openapi_documenta_endpoints(client):
     assert "/recipes/adapt" in paths and "/recipes/{recipe_id}/audio" in paths
 
 
-def test_tema_usa_chakra_petch(client):
+def test_tema_xp_usa_fonte_do_sistema_e_cantos_retos(client):
     css = client.get("/static/css/swagger-theme.css").text
-    assert "Chakra+Petch" in css and "border-radius: 0" in css
+    assert "Tahoma" in css and "border-radius: 0" in css
+    assert "Silkscreen" not in css and "Chakra" not in css
     assert client.get("/").status_code == 200
