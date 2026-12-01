@@ -1,0 +1,86 @@
+[
+  {
+    "id": "stroganoff-pressure-cooker",
+    "request": {
+      "recipe_text": "Strogonoff de frango cremoso",
+      "equipment": "pressure_cooker",
+      "servings": 2,
+      "goal": { "protein_g_per_serving": 45, "calories_kcal_per_serving": 300 },
+      "ingredients": [
+        { "name": "peito de frango cru", "grams": 400 },
+        { "name": "cebola", "grams": 80 },
+        { "name": "tomate", "grams": 100 },
+        { "name": "creme de leite", "grams": 100 }
+      ]
+    }
+  },
+  {
+    "id": "chicken-airfryer-no-calorie-goal",
+    "request": {
+      "recipe_text": "Frango assado simples",
+      "equipment": "airfryer",
+      "servings": 2,
+      "goal": { "protein_g_per_serving": 40 },
+      "ingredients": [
+        { "name": "peito de frango cru", "grams": 400 },
+        { "name": "cebola", "grams": 100 },
+        { "name": "tomate", "grams": 100 }
+      ]
+    }
+  },
+  {
+    "id": "high-protein-airfryer",
+    "request": {
+      "recipe_text": "Medalhão de carne com legumes",
+      "equipment": "airfryer",
+      "servings": 2,
+      "goal": { "protein_g_per_serving": 60, "calories_kcal_per_serving": 450 },
+      "ingredients": [
+        { "name": "peito de frango cru", "grams": 600 },
+        { "name": "cebola", "grams": 100 },
+        { "name": "tomate", "grams": 100 }
+      ]
+    }
+  },
+  {
+    "id": "chicken-rice-pressure-cooker",
+    "request": {
+      "recipe_text": "Arroz com frango",
+      "equipment": "pressure_cooker",
+      "servings": 3,
+      "goal": { "protein_g_per_serving": 35, "calories_kcal_per_serving": 450 },
+      "ingredients": [
+        { "name": "peito de frango cru", "grams": 450 },
+        { "name": "arroz branco cozido", "grams": 300 },
+        { "name": "cebola", "grams": 100 }
+      ]
+    }
+  },
+  {
+    "id": "unknown-ingredient-reported",
+    "request": {
+      "recipe_text": "Frango com molho da casa",
+      "equipment": "pressure_cooker",
+      "servings": 2,
+      "goal": { "protein_g_per_serving": 40 },
+      "ingredients": [
+        { "name": "peito de frango cru", "grams": 400 },
+        { "name": "molho secreto da casa", "grams": 60 }
+      ]
+    }
+  },
+  {
+    "id": "beans-pressure-cooker",
+    "request": {
+      "recipe_text": "Feijão com carne",
+      "equipment": "pressure_cooker",
+      "servings": 4,
+      "goal": { "protein_g_per_serving": 30, "calories_kcal_per_serving": 500 },
+      "ingredients": [
+        { "name": "feijão carioca cozido", "grams": 600 },
+        { "name": "peito de frango cru", "grams": 400 },
+        { "name": "cebola", "grams": 100 }
+      ]
+    }
+  }
+]

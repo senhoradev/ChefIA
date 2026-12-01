@@ -149,6 +149,8 @@ class RecipeResponse(BaseModel):
     disclaimer: str
     generated_by: str
     audio_url: str | None = None
+    parent_id: str | None = None
+    instruction: str | None = None
 
 
 class AudioResponse(BaseModel):
@@ -183,3 +185,49 @@ class EquipmentOut(BaseModel):
     label: str
     notes: list[str]
     guidelines: list[CookingGuideline]
+
+
+# ---------- Conversa ----------
+
+
+class RefineRequest(BaseModel):
+    instruction: str = Field(
+        min_length=3,
+        max_length=500,
+        description="Pedido de ajuste sobre a receita atual, em texto livre.",
+        examples=["mais proteína e menos calorias"],
+    )
+    goal: Goal | None = Field(
+        default=None, description="Nova meta opcional. Sem ela, vale a meta anterior."
+    )
+
+
+class ConversationTurn(BaseModel):
+    recipe_id: str
+    parent_id: str | None
+    instruction: str | None
+    title: str
+    protein_g_per_serving: float
+    calories_kcal_per_serving: float
+
+
+class ConversationHistory(BaseModel):
+    recipe_id: str
+    turns: list[ConversationTurn]
+
+
+# ---------- Avaliação ----------
+
+
+class MetricResult(BaseModel):
+    name: str
+    score: float = Field(ge=0, le=1)
+    passed: bool
+    detail: str
+
+
+class EvaluationReport(BaseModel):
+    recipe_id: str
+    overall_score: float = Field(ge=0, le=1)
+    passed: bool
+    metrics: list[MetricResult]

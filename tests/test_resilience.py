@@ -17,7 +17,7 @@ def _draft(grams: float) -> RecipeDraft:
         title="r",
         ingredients=[{"name": "peito de frango cru", "grams": grams}],
         substitutions=[],
-        steps=[{"text": "Cozinhe.", "minutes": 5}],
+        steps=[{"text": "Cozinhe.", "minutes": 12}],  # dentro da faixa da panela de pressão (8-90 min)
         equipment_notes=[],
     )
 

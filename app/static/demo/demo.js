@@ -94,7 +94,7 @@
 
   const CODE = {
     payload: {
-      file: "app/static/index.html", fn: "payload()", start: 104, hl: [[3, 9]],
+      file: "app/static/index.html", fn: "payload()", start: 107, hl: [[3, 9]],
       text: `function payload() {
   const calories = $("#calories").value;
   return {
@@ -107,7 +107,7 @@
     },`,
     },
     fetch: {
-      file: "app/static/index.html", fn: "submit → fetch()", start: 219, hl: [[1, 1], [4, 4]],
+      file: "app/static/index.html", fn: "submit → fetch()", start: 225, hl: [[1, 1], [4, 4]],
       text: `    const res = await fetch("/recipes/adapt", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -197,7 +197,7 @@ def get_engine() -> RecipeEngine:
             totals = [t + v for t, v in zip(totals, values)]`,
     },
     prompt: {
-      file: "app/services/llm.py", fn: "build_prompt()", start: 50, hl: [[9, 10], [12, 13]],
+      file: "app/services/llm.py", fn: "build_prompt()", start: 56, hl: [[9, 10], [12, 13]],
       text: `    return f"""Receita ou ideia: {req.recipe_text}
 Porções: {req.servings}
 
@@ -213,7 +213,7 @@ Referências do equipamento:
 {ctx.guidelines_text}`,
     },
     mock: {
-      file: "app/services/llm.py", fn: "MockLLMClient.generate_recipe()", start: 85, hl: [[6, 8]],
+      file: "app/services/llm.py", fn: "MockLLMClient.generate_recipe()", start: 103, hl: [[6, 8]],
       text: `    def generate_recipe(self, ctx: RecipeContext) -> RecipeDraft:
         req = ctx.request
         ingredients: list[DraftIngredient] = []
@@ -229,7 +229,7 @@ Referências do equipamento:
                 ingredients.append(DraftIngredient(name=item.name, grams=item.grams))`,
     },
     gemini: {
-      file: "app/services/llm.py", fn: "GeminiLLMClient.generate_recipe()", start: 140, hl: [[2, 5], [11, 12]],
+      file: "app/services/llm.py", fn: "GeminiLLMClient.generate_recipe()", start: 178, hl: [[2, 5], [11, 12]],
       text: `        config = types.GenerateContentConfig(
             system_instruction=SYSTEM_INSTRUCTION,
             response_mime_type="application/json",
@@ -254,7 +254,7 @@ Referências do equipamento:
                     time.sleep(2 ** attempt)`,
     },
     check: {
-      file: "app/services/recipe_engine.py", fn: "RecipeEngine._attempt() / _generate()", start: 146, hl: [[5, 8], [13, 15]],
+      file: "app/services/recipe_engine.py", fn: "RecipeEngine._attempt() / _generate()", start: 177, hl: [[5, 8], [13, 15]],
       text: `    def _attempt(self, ctx: RecipeContext, req: AdaptRequest):
         draft = self.llm.generate_recipe(ctx)
         if not draft.ingredients or not draft.steps:
@@ -265,23 +265,23 @@ Referências do equipamento:
         return draft, nutrition, evaluate_goal(nutrition.per_serving, req.goal)
 
     def _generate(self, ctx: RecipeContext, req: AdaptRequest):
-        """Gera a receita; se errar a meta, pede uma correção ao LLM com os números reais."""
+        """Gera a receita; se errar a meta ou o equipamento, pede uma correção ao LLM."""
         best = self._attempt(ctx, req)
-        feedback = goal_feedback(best[1].per_serving, req.goal, best[2])
+        feedback = self._feedback(best, req)
         if feedback:
             ctx.feedback = feedback
             try:
                 retry = self._attempt(ctx, req)
             except LLMError:
                 return best
-            # fica com a tentativa mais próxima da meta de proteína
-            if abs(retry[2].protein_delta_g) < abs(best[2].protein_delta_g):
+            # fica com a tentativa com menos problemas de equipamento e mais perto da meta
+            if self._rank(retry, req) < self._rank(best, req):
                 best = retry
         return best`,
     },
     response: {
-      file: "app/services/recipe_engine.py", fn: "RecipeEngine.adapt()", start: 139, hl: [[1, 6]],
-      text: `            warnings=build_warnings(nutrition.unmatched, check, nutrition.per_serving, req.goal),
+      file: "app/services/recipe_engine.py", fn: "RecipeEngine.adapt()", start: 170, hl: [[1, 6]],
+      text: `            warnings=build_warnings(nutrition.unmatched, check, nutrition.per_serving, req.goal, issues),
             disclaimer=DISCLAIMER,
             generated_by=self.llm.name,
         )
@@ -289,13 +289,13 @@ Referências do equipamento:
         return recipe`,
     },
     screen: {
-      file: "app/static/index.html", fn: "submit → renderRecipe()", start: 224, hl: [[3, 3]],
+      file: "app/static/index.html", fn: "submit → renderRecipe()", start: 230, hl: [[3, 3]],
       text: `    const data = await res.json();
     if (!res.ok) throw new Error(formatApiError(data, res.status));
     renderRecipe(data);`,
     },
     audio: {
-      file: "app/services/recipe_engine.py", fn: "RecipeEngine.generate_audio()", start: 195, hl: [[3, 5]],
+      file: "app/services/recipe_engine.py", fn: "RecipeEngine.generate_audio()", start: 242, hl: [[3, 5]],
       text: `    def generate_audio(self, recipe_id: str) -> AudioResponse:
         recipe = self.get(recipe_id)
         script = self.narration_script(recipe)
@@ -563,7 +563,7 @@ Referências do equipamento:
     },
     {
       node: "check", packet: "meta?", title: "Recalcula e confere a meta", code: () => CODE.check, files: ["app/services/recipe_engine.py"],
-      say: "A lista que o agente devolveu passa de novo pela TACO. Se a proteína ficou abaixo da meta, o motor pede 1 correção ao agente.",
+      say: "A lista que o agente devolveu passa de novo pela TACO. Se a proteína ficou abaixo da meta ou um tempo saiu da faixa do equipamento, o motor pede 1 correção ao agente.",
       show: async (id) => {
         const r = await S.pAdapt;
         if (!live(id)) return;

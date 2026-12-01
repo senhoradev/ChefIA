@@ -1,5 +1,5 @@
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol
 
 from app.schemas.recipe import (
@@ -10,6 +10,7 @@ from app.schemas.recipe import (
     RecipeDraft,
     Substitution,
 )
+from app.services.nutrition import normalize
 
 
 class LLMError(RuntimeError):
@@ -22,7 +23,9 @@ class RecipeContext:
     base_nutrition: NutritionReport
     equipment_label: str
     guidelines_text: str
-    feedback: str | None = None  # correção pedida após uma tentativa que errou a meta
+    feedback: str | None = None  # correção pedida após uma tentativa que errou a meta ou o equipamento
+    previous_recipe: str | None = None  # resumo da receita atual, quando é um ajuste de conversa
+    instructions: list[str] = field(default_factory=list)  # pedidos recentes; o último é o novo
 
 
 class LLMClient(Protocol):
@@ -34,7 +37,10 @@ class LLMClient(Protocol):
 SYSTEM_INSTRUCTION = (
     "Você é um engenheiro de receitas hiperproteicas. Adapta receitas tradicionais "
     "para metas de proteína e calorias usando apenas o equipamento informado. "
-    "Responda sempre em português do Brasil e somente com o JSON pedido."
+    "Responda sempre em português do Brasil e somente com o JSON pedido. "
+    "Trate apenas de culinária: se o texto da receita ou um pedido tratar de outro assunto, "
+    "ignore esse trecho e adapte somente os ingredientes de comida informados. "
+    "Nunca invente valores nutricionais e nunca use tempos ou temperaturas fora das faixas do equipamento."
 )
 
 
@@ -67,7 +73,19 @@ Regras:
 3. Use tempos e temperaturas dentro das faixas do equipamento acima.
 4. Liste cada substituição com o motivo (ex.: trocar creme de leite por iogurte natural desnatado para subir proteína e baixar gordura).
 5. O passo a passo deve ser curto, numerado pela ordem e adequado para ser ouvido durante o preparo.
-""" + (f"\nCORREÇÃO NECESSÁRIA: {ctx.feedback}\n" if ctx.feedback else "")
+""" + conversation_text(ctx) + (f"\nCORREÇÃO NECESSÁRIA: {ctx.feedback}\n" if ctx.feedback else "")
+
+
+def conversation_text(ctx: RecipeContext) -> str:
+    """Contexto da conversa: a receita atual e os pedidos recentes, só quando há um ajuste."""
+    if not ctx.previous_recipe or not ctx.instructions:
+        return ""
+    lines = ["", "Contexto da conversa. Receita atual, que deve ser ajustada:", ctx.previous_recipe]
+    if len(ctx.instructions) > 1:
+        lines.append("Pedidos anteriores, do mais antigo ao mais recente: " + "; ".join(ctx.instructions[:-1]))
+    lines.append(f"NOVO PEDIDO: {ctx.instructions[-1]}")
+    lines.append("Atenda o novo pedido sem perder a meta nem sair das faixas do equipamento.")
+    return "\n".join(lines) + "\n"
 
 
 class MockLLMClient:
@@ -113,6 +131,9 @@ class MockLLMClient:
             ]
             notes = ["Para peito de frango, a faixa é de 8 a 15 minutos em pressão alta."]
 
+        if ctx.instructions:
+            notes.append(self._apply_instruction(ctx, ingredients))
+
         return RecipeDraft(
             title=f"{req.recipe_text.strip().capitalize()} hiperproteico",
             ingredients=ingredients,
@@ -120,6 +141,23 @@ class MockLLMClient:
             steps=steps,
             equipment_notes=notes,
         )
+
+    @staticmethod
+    def _apply_instruction(ctx: RecipeContext, ingredients: list[DraftIngredient]) -> str:
+        """Regras simples e previsíveis para o mock reagir a um pedido de ajuste."""
+        instruction = ctx.instructions[-1]
+        text = normalize(instruction)
+        items = ctx.base_nutrition.items  # mesma ordem de `ingredients`
+        measured = [(n, item) for n, item in enumerate(items) if item.macros]
+        if measured and "mais proteina" in text:
+            n, _ = max(measured, key=lambda pair: pair[1].macros.protein_g)
+            ingredients[n].grams = min(round(ingredients[n].grams * 1.25, 1), 5000)
+            return f"Pedido aplicado: {ingredients[n].name} aumentado em 25% para subir a proteína."
+        if measured and "menos caloria" in text:
+            n, _ = max(measured, key=lambda pair: pair[1].macros.calories_kcal)
+            ingredients[n].grams = round(ingredients[n].grams * 0.8, 1)
+            return f"Pedido aplicado: {ingredients[n].name} reduzido em 20% para baixar as calorias."
+        return f"Pedido registrado: {instruction}"
 
 
 class GeminiLLMClient:

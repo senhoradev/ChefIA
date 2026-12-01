@@ -29,6 +29,22 @@ class EquipmentCatalog:
             for key, value in self._data.items()
         ]
 
+    def time_bounds(self, equipment: Equipment) -> tuple[int, int]:
+        """Menor e maior tempo de cocção do manual, entre todos os alimentos do equipamento."""
+        ranges = [g["minutes"] for g in self._data[equipment.value]["guidelines"]]
+        return min(r[0] for r in ranges), max(r[1] for r in ranges)
+
+    def temperature_bounds(self, equipment: Equipment) -> tuple[int, int] | None:
+        """Faixa de temperatura do manual, ou None se o equipamento trabalha por pressão."""
+        temps = [
+            g["temperature_c"]
+            for g in self._data[equipment.value]["guidelines"]
+            if g.get("temperature_c")
+        ]
+        if not temps:
+            return None
+        return min(t[0] for t in temps), max(t[1] for t in temps)
+
     def as_prompt_text(self, equipment: Equipment) -> str:
         info = self._data[equipment.value]
         lines = [f"Equipamento: {info['label']}"]

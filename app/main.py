@@ -1,12 +1,12 @@
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.openapi.docs import get_swagger_ui_html
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api.routes import catalog, recipes
+from app.api.routes import catalog, conversation, recipes
 from app.config import BASE_DIR
 from app.dependencies import get_engine
-from app.services.recipe_engine import RecipeEngine
+from app.services.recipe_engine import OutOfScope, RecipeEngine
 
 DESCRIPTION = """
 Adapta receitas para metas de proteína e calorias, com tempos calibrados para
@@ -18,6 +18,8 @@ receita, e o passo a passo pode ser ouvido em áudio no modo mãos livres.
 
 TAGS = [
     {"name": "Receitas", "description": "Adaptar uma receita e ouvir o passo a passo."},
+    {"name": "Conversa", "description": "Ajustar a receita com novos pedidos e ver o histórico."},
+    {"name": "Avaliação", "description": "Métricas de qualidade calculadas pelo código."},
     {"name": "Alimentos", "description": "Consulta à tabela TACO."},
     {"name": "Equipamentos", "description": "Faixas de cocção de referência."},
     {"name": "Sistema", "description": "Estado da aplicação."},
@@ -33,7 +35,13 @@ app = FastAPI(
 
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 app.include_router(recipes.router)
+app.include_router(conversation.router)
 app.include_router(catalog.router)
+
+
+@app.exception_handler(OutOfScope)
+def out_of_scope_handler(_: Request, exc: OutOfScope) -> JSONResponse:
+    return JSONResponse(status_code=422, content={"detail": str(exc)})
 
 
 @app.get("/", include_in_schema=False)

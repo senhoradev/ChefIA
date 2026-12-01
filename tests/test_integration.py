@@ -10,41 +10,15 @@ import io
 import wave
 
 import pytest
-from fastapi.testclient import TestClient
 
 from app.config import Settings, get_settings
 from app.dependencies import get_engine
 from app.main import app
 from app.schemas.recipe import RecipeDraft
-from app.services.equipment import EquipmentCatalog
-from app.services.llm import LLMError, MockLLMClient
+from app.services.llm import LLMError
 from app.services.nutrition import FoodTable
 from app.services.recipe_engine import RecipeEngine
-from app.services.tts import GeminiTTSClient, MockTTSClient, TTSError
-
-
-@pytest.fixture(scope="module")
-def settings() -> Settings:
-    return get_settings()
-
-
-@pytest.fixture
-def real_engine(settings, tmp_path) -> RecipeEngine:
-    """Engine with the real TACO table and equipment profiles, but mock LLM and TTS."""
-    return RecipeEngine(
-        FoodTable.from_csv(settings.taco_path),
-        EquipmentCatalog.from_json(settings.equipment_path),
-        MockLLMClient(),
-        MockTTSClient(),
-        tmp_path / "audio",
-    )
-
-
-@pytest.fixture
-def real_client(real_engine):
-    app.dependency_overrides[get_engine] = lambda: real_engine
-    yield TestClient(app)
-    app.dependency_overrides.clear()
+from app.services.tts import GeminiTTSClient, TTSError
 
 
 def _draft(name: str, grams: float) -> RecipeDraft:

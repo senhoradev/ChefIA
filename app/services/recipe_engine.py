@@ -5,13 +5,18 @@ from pathlib import Path
 from app.schemas.recipe import (
     AdaptRequest,
     AudioResponse,
+    ConversationHistory,
+    ConversationTurn,
+    EvaluationReport,
     Goal,
     GoalCheck,
+    IngredientIn,
     Macros,
     RecipeResponse,
     RecipeStep,
 )
 from app.services.equipment import EquipmentCatalog
+from app.services.evaluation import equipment_issues, evaluate_recipe
 from app.services.llm import LLMClient, LLMError, RecipeContext
 from app.services.nutrition import FoodTable
 from app.services.tts import TTSClient
@@ -23,10 +28,15 @@ DISCLAIMER = (
 
 PROTEIN_TOLERANCE = 0.95
 CALORIES_TOLERANCE = 0.10
+MAX_CONTEXT_TURNS = 4  # pedidos recentes que entram no prompt de um ajuste
 
 
 class RecipeNotFound(KeyError):
     pass
+
+
+class OutOfScope(ValueError):
+    """O pedido não parece ser sobre culinária: nenhum ingrediente existe na tabela de alimentos."""
 
 
 def evaluate_goal(per_serving: Macros, goal: Goal) -> GoalCheck:
@@ -68,6 +78,7 @@ def build_warnings(
     check: GoalCheck,
     per_serving: Macros | None = None,
     goal: Goal | None = None,
+    issues: list[str] | None = None,
 ) -> list[str]:
     warnings = []
     if unmatched:
@@ -89,6 +100,8 @@ def build_warnings(
         warnings.append(
             f"Calorias fora da meta em {check.calories_delta_kcal:+g} kcal por porção."
         )
+    for issue in issues or []:
+        warnings.append(f"Fora das faixas do equipamento: {issue}.")
     return warnings
 
 
@@ -108,25 +121,43 @@ class RecipeEngine:
         self.audio_dir = Path(audio_dir)
         self.audio_dir.mkdir(parents=True, exist_ok=True)
         self._recipes: dict[str, RecipeResponse] = {}
+        self._requests: dict[str, AdaptRequest] = {}
 
-    def adapt(self, req: AdaptRequest) -> RecipeResponse:
+    def adapt(
+        self,
+        req: AdaptRequest,
+        parent: RecipeResponse | None = None,
+        instruction: str | None = None,
+    ) -> RecipeResponse:
         base = self.foods.calculate(
             [(i.name, i.grams) for i in req.ingredients], req.servings
         )
+        if all(item.macros is None for item in base.items):
+            raise OutOfScope(
+                "Nenhum ingrediente foi encontrado na tabela TACO. O ChefIA só adapta receitas "
+                "feitas com alimentos: confira os nomes dos ingredientes."
+            )
         ctx = RecipeContext(
             request=req,
             base_nutrition=base,
             equipment_label=self.equipment.label(req.equipment),
             guidelines_text=self.equipment.as_prompt_text(req.equipment),
+            previous_recipe=self._summary(parent) if parent else None,
+            instructions=self._recent_instructions(parent, instruction) if instruction else [],
         )
         draft, nutrition, check = self._generate(ctx, req)
+        issues = equipment_issues(draft.steps, req.equipment, self.equipment)
+        recipe_id = uuid.uuid4().hex[:10]
+        self._requests[recipe_id] = req
 
         recipe = RecipeResponse(
-            id=uuid.uuid4().hex[:10],
+            id=recipe_id,
             title=draft.title,
             equipment=req.equipment,
             equipment_label=ctx.equipment_label,
             servings=req.servings,
+            parent_id=parent.id if parent else None,
+            instruction=instruction,
             ingredients=draft.ingredients,
             substitutions=draft.substitutions,
             steps=[
@@ -136,7 +167,7 @@ class RecipeEngine:
             equipment_notes=draft.equipment_notes,
             nutrition=nutrition,
             goal_check=check,
-            warnings=build_warnings(nutrition.unmatched, check, nutrition.per_serving, req.goal),
+            warnings=build_warnings(nutrition.unmatched, check, nutrition.per_serving, req.goal, issues),
             disclaimer=DISCLAIMER,
             generated_by=self.llm.name,
         )
@@ -153,19 +184,35 @@ class RecipeEngine:
         return draft, nutrition, evaluate_goal(nutrition.per_serving, req.goal)
 
     def _generate(self, ctx: RecipeContext, req: AdaptRequest):
-        """Gera a receita; se errar a meta, pede uma correção ao LLM com os números reais."""
+        """Gera a receita; se errar a meta ou o equipamento, pede uma correção ao LLM."""
         best = self._attempt(ctx, req)
-        feedback = goal_feedback(best[1].per_serving, req.goal, best[2])
+        feedback = self._feedback(best, req)
         if feedback:
             ctx.feedback = feedback
             try:
                 retry = self._attempt(ctx, req)
             except LLMError:
                 return best
-            # fica com a tentativa mais próxima da meta de proteína
-            if abs(retry[2].protein_delta_g) < abs(best[2].protein_delta_g):
+            # fica com a tentativa com menos problemas de equipamento e mais perto da meta
+            if self._rank(retry, req) < self._rank(best, req):
                 best = retry
         return best
+
+    def _issues(self, attempt, req: AdaptRequest) -> list[str]:
+        return equipment_issues(attempt[0].steps, req.equipment, self.equipment)
+
+    def _rank(self, attempt, req: AdaptRequest) -> tuple[int, float]:
+        return len(self._issues(attempt, req)), abs(attempt[2].protein_delta_g)
+
+    def _feedback(self, attempt, req: AdaptRequest) -> str | None:
+        goal = goal_feedback(attempt[1].per_serving, req.goal, attempt[2])
+        issues = self._issues(attempt, req)
+        equipment = (
+            "A tentativa anterior saiu das faixas do equipamento: " + "; ".join(issues) + "."
+            if issues
+            else None
+        )
+        return " ".join(part for part in (goal, equipment) if part) or None
 
     def get(self, recipe_id: str) -> RecipeResponse:
         try:
@@ -200,3 +247,58 @@ class RecipeEngine:
         url = f"/static/audio/{recipe.id}.wav"
         recipe.audio_url = url
         return AudioResponse(recipe_id=recipe.id, audio_url=url, script_chars=len(script))
+
+    # ---------- conversa e avaliação ----------
+
+    def refine(self, recipe_id: str, instruction: str, goal: Goal | None = None) -> RecipeResponse:
+        """Ajusta uma receita já gerada com um novo pedido, mantendo o contexto da conversa."""
+        parent = self.get(recipe_id)
+        previous = self._requests[recipe_id]
+        req = AdaptRequest(
+            recipe_text=previous.recipe_text,
+            equipment=previous.equipment,
+            servings=previous.servings,
+            goal=goal or previous.goal,
+            ingredients=[
+                IngredientIn(name=i.name.strip()[:80], grams=min(max(i.grams, 1), 5000))
+                for i in parent.ingredients
+            ],
+        )
+        return self.adapt(req, parent=parent, instruction=instruction)
+
+    def chain(self, recipe_id: str) -> list[RecipeResponse]:
+        """Da primeira receita da conversa até a pedida, em ordem."""
+        chain = [self.get(recipe_id)]
+        while chain[-1].parent_id:
+            chain.append(self.get(chain[-1].parent_id))
+        return chain[::-1]
+
+    def history(self, recipe_id: str) -> ConversationHistory:
+        return ConversationHistory(
+            recipe_id=recipe_id,
+            turns=[
+                ConversationTurn(
+                    recipe_id=r.id,
+                    parent_id=r.parent_id,
+                    instruction=r.instruction,
+                    title=r.title,
+                    protein_g_per_serving=r.nutrition.per_serving.protein_g,
+                    calories_kcal_per_serving=r.nutrition.per_serving.calories_kcal,
+                )
+                for r in self.chain(recipe_id)
+            ],
+        )
+
+    def _recent_instructions(self, parent: RecipeResponse | None, instruction: str) -> list[str]:
+        """Limita o contexto: só os últimos pedidos da conversa entram no prompt."""
+        earlier = [r.instruction for r in self.chain(parent.id) if r.instruction] if parent else []
+        return earlier[-(MAX_CONTEXT_TURNS - 1):] + [instruction]
+
+    @staticmethod
+    def _summary(recipe: RecipeResponse) -> str:
+        ingredients = ", ".join(f"{i.grams:g} g de {i.name}" for i in recipe.ingredients)
+        steps = " | ".join(s.text[:120] for s in recipe.steps[:8])
+        return f"{recipe.title}. Ingredientes: {ingredients}. Passos: {steps}"
+
+    def evaluate(self, recipe_id: str) -> EvaluationReport:
+        return evaluate_recipe(self.get(recipe_id), self.equipment)

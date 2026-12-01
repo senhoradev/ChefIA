@@ -1,6 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from app.config import Settings, get_settings
 from app.dependencies import get_engine
 from app.main import app
 from app.services.equipment import EquipmentCatalog
@@ -37,6 +38,30 @@ def engine(foods, equipment, tmp_path) -> RecipeEngine:
 @pytest.fixture
 def client(engine):
     app.dependency_overrides[get_engine] = lambda: engine
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture(scope="module")
+def settings() -> Settings:
+    return get_settings()
+
+
+@pytest.fixture
+def real_engine(settings, tmp_path) -> RecipeEngine:
+    """Engine with the real TACO table and equipment profiles, but mock LLM and TTS."""
+    return RecipeEngine(
+        FoodTable.from_csv(settings.taco_path),
+        EquipmentCatalog.from_json(settings.equipment_path),
+        MockLLMClient(),
+        MockTTSClient(),
+        tmp_path / "audio",
+    )
+
+
+@pytest.fixture
+def real_client(real_engine):
+    app.dependency_overrides[get_engine] = lambda: real_engine
     yield TestClient(app)
     app.dependency_overrides.clear()
 
