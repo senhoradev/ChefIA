@@ -21,6 +21,16 @@ Open `http://127.0.0.1:8000/`. The default `.env` uses the **mock** AI and voice
 
 To use Gemini, set `LLM_PROVIDER=gemini` and/or `TTS_PROVIDER=gemini` and `GEMINI_API_KEY=...` in `.env`, then restart.
 
+### Streamlit chat interface
+
+With the API running, open a second terminal:
+
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run ui/streamlit_app.py
+```
+
+It opens at `http://localhost:8501`. Describe a recipe, then keep chatting to adjust it ("more protein", "fewer calories"). The sidebar keeps the conversation history, and each recipe has tabs for nutrition, quality evaluation and audio. The screen only talks to the API over HTTP.
+
 ## API
 
 | Method and path | What it does |
@@ -28,6 +38,9 @@ To use Gemini, set `LLM_PROVIDER=gemini` and/or `TTS_PROVIDER=gemini` and `GEMIN
 | `POST /recipes/adapt` | Adapt a recipe to the goal and equipment. Returns the recipe, nutrition, goal check and warnings |
 | `GET /recipes/{id}` | Fetch a generated recipe |
 | `POST /recipes/{id}/audio` | Generate the step-by-step as a WAV file |
+| `POST /recipes/{id}/refine` | Continue the conversation: adjust a recipe with a new request (`{"instruction": "more protein"}`) |
+| `GET /recipes/{id}/history` | The chain of recipes and requests that led to this one |
+| `GET /recipes/{id}/evaluation` | Quality metrics of a recipe, calculated by code |
 | `GET /foods/search?q=` | Search the TACO table |
 | `GET /equipment` | Cooking ranges per equipment |
 | `GET /health` | App status and active providers (mock or Gemini) |
@@ -50,34 +63,36 @@ Example body for `POST /recipes/adapt`:
 
 ## Architecture
 
-Component map: who talks to whom. The orchestrator (`RecipeEngine`) coordinates the TACO table, the equipment profiles and the AI clients. Mock or Gemini is chosen in `.env`.
+Component map: who talks to whom. The orchestrator (`RecipeEngine`) coordinates the TACO table, the equipment profiles, the AI clients and the evaluation. Mock or Gemini is chosen in `.env`.
 
 ```mermaid
 flowchart LR
-    UI["Browser UI<br/>(static/index.html) or Swagger"] -->|"POST /recipes/adapt"| R["Routes<br/>api/routes"]
+    C1["Streamlit chat<br/>(ui/streamlit_app.py)"] -->|"HTTP"| R
+    C2["Web page or Swagger"] -->|"HTTP"| R["Routes<br/>api/routes"]
     R --> S["Schemas<br/>Pydantic validation"]
-    S --> E["RecipeEngine<br/>(orchestrator)"]
+    S --> E["RecipeEngine<br/>(orchestrator + conversation)"]
     E --> F["FoodTable<br/>TACO CSV, 597 foods"]
     E --> Q["EquipmentCatalog<br/>JSON profiles"]
     E --> L["LLMClient<br/>Mock or Gemini"]
     L -->|"RecipeDraft JSON"| E
-    E -->|"RecipeResponse"| UI
-    UI -->|"POST /recipes/{id}/audio"| E
+    E --> V["Evaluation<br/>metrics calculated by code"]
     E --> T["TTSClient<br/>Mock or Gemini TTS"]
-    T -->|"WAV file"| UI
+    T -->|"WAV file"| R
 ```
 
-Request flow for `POST /recipes/adapt`: in what order things happen, including the one-time correction when the goal is missed.
+Request flow for `POST /recipes/adapt` and `POST /recipes/{id}/refine`: in what order things happen, including the scope check and the one-time correction.
 
 ```mermaid
 flowchart TD
-    A["POST /recipes/adapt"] --> B{"Valid?<br/>Pydantic"}
+    A["POST /recipes/adapt<br/>or /recipes/{id}/refine"] --> B{"Valid?<br/>Pydantic"}
     B -->|no| X["422: nothing else runs"]
     B -->|yes| C["Match ingredients and<br/>calculate base macros (TACO)"]
-    C --> D["Build prompt<br/>goal + macros + equipment ranges"]
+    C --> K{"Any food found?"}
+    K -->|no| Y["422: not about food"]
+    K -->|yes| D["Build prompt: goal, macros, equipment ranges<br/>(+ recent conversation on refine)"]
     D --> E["LLM writes the recipe<br/>Mock or Gemini"]
-    E --> F["Recalculate macros (TACO)<br/>and check the goal"]
-    F --> G{"Goal met?"}
+    E --> F["Recalculate macros (TACO)<br/>check goal and equipment ranges"]
+    F --> G{"Goal and ranges ok?"}
     G -->|"no, first try"| E
     G -->|"yes, or already retried"| H[("Store in memory")]
     H --> J["RecipeResponse<br/>nutrition + warnings"]
@@ -88,24 +103,32 @@ More detail (layers, responsibilities, design decisions): [`docs/architecture.md
 ## How data is handled
 
 1. **Validate** with Pydantic (limits on goal, servings and ingredients). Invalid input returns 422 before any AI call.
-2. **Match** each ingredient name to a TACO food with fuzzy text matching (minimum score 0.6). Items below the threshold are reported as unmatched and left out of the totals.
+2. **Match** each ingredient name to a TACO food with fuzzy text matching (minimum score 0.6). Items below the threshold are reported as unmatched and left out of the totals. If **no** ingredient is a known food, the request is refused with 422 (scope check) and the AI is never called.
 3. **Calculate** macros: `grams / 100 x value per 100 g`, summed and divided by servings.
-4. **Ask the AI** for an adapted recipe, giving it the goal, the calculated macros and the equipment ranges.
-5. **Recalculate** the macros of the AI's ingredient list and **check the goal**. If it is missed, the AI gets one correction request with the real numbers.
-6. **Respond** with the recipe, the nutrition table, warnings and a disclaimer.
+4. **Ask the AI** for an adapted recipe, giving it the goal, the calculated macros, the equipment ranges and, when adjusting a recipe, the current recipe and the last 4 requests.
+5. **Recalculate** the macros of the AI's ingredient list and **check the goal and the equipment ranges** (cooking time, oven temperature). If either is missed, the AI gets one correction request with the real numbers. Problems that remain become warnings.
+6. **Respond** with the recipe, the nutrition table, warnings and a disclaimer. Quality metrics are available on `GET /recipes/{id}/evaluation`.
 
 | Done by code | Done by the AI |
 |---|---|
-| Validation, food matching, all nutrition numbers, goal check | Substitutions, title, step-by-step text, speech (TTS) |
+| Validation, scope check, food matching, all nutrition numbers, goal and equipment checks, quality metrics, conversation history | Substitutions, title, step-by-step text, speech (TTS) |
+
+## Evaluation and domain alignment
+
+- **Quality metrics** (no AI involved): protein goal, calorie goal, TACO coverage, cooking times and temperatures against the manuals, and recipe structure. Each metric has a score from 0 to 1 and a pass or fail, plus an overall score.
+- **Offline suite:** `scripts/run_eval.py` runs 6 fixed cases through the engine and reports pass rates, so providers or prompts can be compared on the same requests. The mock result is in [`docs/evidence/eval-report.txt`](docs/evidence/eval-report.txt).
+- **Domain alignment:** there is no fine-tuning (the model is a hosted API). The model is aligned to cooking by the system instruction, the structured JSON output, the equipment ranges in the prompt, the correction loop and the scope check.
+
+Details and limits: [`docs/evaluation.md`](docs/evaluation.md). User acceptance scenarios: [`docs/acceptance-tests.md`](docs/acceptance-tests.md).
 
 ## Tests
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -v
-.\.venv\Scripts\python.exe -m pytest --cov=app --cov-report=term-missing
+.\.venv\Scripts\python.exe -m pytest --cov=app --cov=ui --cov-report=term-missing
 ```
 
-55 tests pass in about 1.3 s with 100% line coverage, including 17 integration tests that run the real TACO data through HTTP, the engine and the AI clients. No test needs the network or an API key. Details and results: [`docs/testing.md`](docs/testing.md).
+152 tests pass in about 10 s with 100% line coverage of `app/` and `ui/`. They include 17 integration tests that run the real TACO data through HTTP, the engine and the AI clients, 11 user acceptance scenarios, and tests of the Streamlit screen. No test needs the network or an API key. Details and results: [`docs/testing.md`](docs/testing.md).
 
 ## Project layout
 
@@ -113,12 +136,14 @@ More detail (layers, responsibilities, design decisions): [`docs/architecture.md
 app/
   api/routes/        HTTP endpoints
   schemas/           Pydantic models (input, output, AI draft)
-  services/          nutrition, equipment, llm, tts, recipe_engine
-  data/              taco.csv, equipment_profiles.json
+  services/          nutrition, equipment, llm, tts, recipe_engine, evaluation, eval_suite
+  data/              taco.csv, equipment_profiles.json, eval_cases.json
   static/            web interface (index.html), theme, generated audio
   dependencies.py    chooses mock or Gemini from .env
-tests/               unit, API, resilience and integration tests
-docs/                architecture, testing, evidence
+ui/                  Streamlit chat interface and its HTTP client
+scripts/             run_eval.py (offline evaluation suite)
+tests/               unit, API, resilience, integration, acceptance and UI tests
+docs/                architecture, evaluation, testing, acceptance tests, evidence
 ```
 
 ## Presentation demo
@@ -129,6 +154,8 @@ The home page has a **"API por dentro"** button that opens an animated walkthrou
 
 - The Gemini integration works but can be slow, so it is not production-ready. The mock is the default.
 - Fuzzy matching sometimes picks the wrong food (for example "tomato purée" for "tomato"). Better matching and a user confirmation step are planned.
-- Cooking times written by the AI are not yet validated against the equipment table.
-- Recipes are kept in memory only. Next: a database, logging, authentication and rate limits.
+- Cooking time and temperature checks use the overall range of each manual, not one range per food, so a wrong time for a specific food can still pass.
+- The scope check only refuses requests with no known food. A request that mixes food and other topics is handled by the system instruction, which is not a guarantee.
+- The evaluation suite was run with the mock only. Results with Gemini have not been measured.
+- Recipes and conversations are kept in memory only. Next: a database, logging, authentication and rate limits.
 - Nutrition values are estimates. This is not medical advice.

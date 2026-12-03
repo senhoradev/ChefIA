@@ -1,0 +1,23 @@
+$ python -m pytest tests/test_acceptance.py -v
+
+============================= test session starts =============================
+platform win32 -- Python 3.13.5, pytest-9.2.0, pluggy-1.7.0 -- H:\Jala University\Materias\Deep Learning\Capstone\ChefIA\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: H:\Jala University\Materias\Deep Learning\Capstone\ChefIA
+configfile: pyproject.toml
+plugins: anyio-4.16.0, cov-7.1.0
+collecting ... collected 11 items
+
+tests/test_acceptance.py::test_ua01_stroganoff_with_45_g_of_protein_in_the_pressure_cooker PASSED [  9%]
+tests/test_acceptance.py::test_ua02_chicken_onion_and_yogurt_in_the_air_fryer_with_40_g PASSED [ 18%]
+tests/test_acceptance.py::test_ua03_listening_to_the_steps_while_cooking PASSED [ 27%]
+tests/test_acceptance.py::test_ua04_an_impossible_goal_is_refused_with_a_clear_message PASSED [ 36%]
+tests/test_acceptance.py::test_ua05_a_request_that_is_not_about_food_is_refused PASSED [ 45%]
+tests/test_acceptance.py::test_ua06_an_unknown_ingredient_is_flagged_and_never_invented PASSED [ 54%]
+tests/test_acceptance.py::test_ua07_asking_for_more_protein_continues_the_conversation PASSED [ 63%]
+tests/test_acceptance.py::test_ua08_the_quality_of_a_recipe_can_be_checked PASSED [ 72%]
+tests/test_acceptance.py::test_ua09_a_missing_recipe_says_so PASSED      [ 81%]
+tests/test_acceptance.py::test_ua10_cooking_times_stay_inside_the_manual_ranges[_stroganoff] PASSED [ 90%]
+tests/test_acceptance.py::test_ua10_cooking_times_stay_inside_the_manual_ranges[_chicken_airfryer] PASSED [100%]
+
+============================= 11 passed in 0.41s ==============================

@@ -4,11 +4,13 @@
 
 | Item | Result |
 |---|---|
-| Tests | **55 passed, 0 failed** (about 1.3 s) |
-| Line coverage of `app/` | **100%** (529 statements, 0 missed) |
+| Tests | **152 passed, 0 failed** (about 10 s) |
+| Line coverage of `app/` and `ui/` | **100%** (935 statements, 0 missed) |
 | Integration tests | **17**, using the real TACO data (597 foods) |
+| User acceptance scenarios | **11 tests** for UA-01 to UA-10, see [`acceptance-tests.md`](acceptance-tests.md) |
 | Needs network or API key | No. Everything external is mocked or faked |
-| Live smoke run (real server + HTTP) | 6 requests, all returned the expected status |
+| Live smoke run (real server + HTTP) | 6 requests, all returned the expected status. Recorded before the conversation and evaluation endpoints were added |
+| Offline evaluation suite | 6 cases with the mock, see [`evaluation.md`](evaluation.md) |
 
 Coverage measures which lines ran, not whether the assertions are good enough. It is a floor, not proof of correctness.
 
@@ -17,16 +19,20 @@ Coverage measures which lines ran, not whether the assertions are good enough. I
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -v
 .\.venv\Scripts\python.exe -m pytest tests/test_integration.py -v
-.\.venv\Scripts\python.exe -m pytest --cov=app --cov-report=term-missing
+.\.venv\Scripts\python.exe -m pytest tests/test_acceptance.py -v
+.\.venv\Scripts\python.exe -m pytest --cov=app --cov=ui --cov-report=term-missing
+.\.venv\Scripts\python.exe scripts\run_eval.py --out docs\evidence\eval-report.txt
 ```
 
 ## Evidence files
 
 | File | What it shows |
 |---|---|
-| [`evidence/pytest-output.txt`](evidence/pytest-output.txt) | Verbose run of all 55 tests, each marked PASSED |
+| [`evidence/pytest-output.txt`](evidence/pytest-output.txt) | Verbose run of all 152 tests, each marked PASSED |
 | [`evidence/integration-output.txt`](evidence/integration-output.txt) | Only the 17 integration tests |
+| [`evidence/acceptance-output.txt`](evidence/acceptance-output.txt) | Only the 11 acceptance tests |
 | [`evidence/coverage.txt`](evidence/coverage.txt) | Coverage per file, 100% total |
+| [`evidence/eval-report.txt`](evidence/eval-report.txt) | Report of the offline evaluation suite with the mock |
 | [`evidence/smoke-run.txt`](evidence/smoke-run.txt) | `curl` calls against a running `uvicorn` server, with real responses |
 
 ## Test layers
@@ -39,6 +45,12 @@ Coverage measures which lines ran, not whether the assertions are good enough. I
 | `tests/test_api.py` | 13 | API | Endpoints through `TestClient` with a small fixed food table: values, 422, 404, WAV file, Swagger, theme |
 | `tests/test_resilience.py` | 7 | Component | Gemini client with a fake SDK (retry on 503, fallback model, non-retryable errors) and the engine's correction loop |
 | `tests/test_integration.py` | 17 | **Integration** | Real TACO data and several layers at once, see below |
+| `tests/test_evaluation.py` | 16 | Unit | Manual ranges, equipment issues (time, temperature, safety temperature), each quality metric and its score |
+| `tests/test_conversation.py` | 26 | API and component | Refine, history, bounded context (last 4 requests), prompt with conversation, scope check, correction for equipment issues, evaluation endpoint |
+| `tests/test_eval_suite.py` | 10 | Integration | The 6 evaluation cases on the real TACO table, determinism, error rows, report text |
+| `tests/test_acceptance.py` | 11 | **Acceptance** | UA-01 to UA-10 as a user would do them, see [`acceptance-tests.md`](acceptance-tests.md) |
+| `tests/test_ui.py` | 19 | Integration | The HTTP client against the real API in memory, and the Streamlit screen with Streamlit's `AppTest` (chat, history, audio, errors, new conversation) |
+| `tests/test_demo_snippets.py` | 15 | Guard | Every code snippet of the presentation demo still matches its source file at the stated line |
 
 ## Integration tests in detail
 
@@ -95,4 +107,6 @@ These tests use the real `taco.csv` and the real equipment profiles, and go thro
 - **Real Gemini calls are not part of the automated suite.** They need network access, a key and quota, and the answers are not repeatable. They were exercised by hand during development. Retry, fallback, JSON parsing and PCM conversion are tested with fake SDK objects instead.
 - **Answer quality.** The tests check that the numbers and the flow are right, not whether a recipe tastes good or is well written.
 - **Matching accuracy.** Fuzzy matching is tested on a small table. On the full table it can still pick a wrong food (for example "tomato purée" for "tomato"), which is listed as future work.
-- **Load, security and browser tests** are out of scope for now.
+- **Evaluation with Gemini.** The offline suite was run with the mock only, so it shows that the metrics work, not how good the real model is.
+- **Look of the interfaces.** The Streamlit screen is tested for logic and widgets with `AppTest`, and was also used once in a real browser with the mock. Layout, colors and the web page theme are not checked by tests.
+- **Load, security and cross-browser tests** are out of scope for now.
