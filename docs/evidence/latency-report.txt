@@ -1,0 +1,60 @@
+ChefIA latency report
+Run date: 2026-12-03 00:49
+Command: python scripts/measure_latency.py (options per section). Times are server side, in milliseconds.
+The mock answers in microseconds. Sections B and C add a fixed 800 ms wait per model call to simulate a real model; they are not Gemini measurements.
+
+A) Mock, no delay (real timings of the code path)
+provider: mock | correction budget: 25 s | cache size: 64
+
+pass  requests  p50 ms    p95 ms    max ms    TACO ms  model calls  cache hits  corrections skipped
+1     6         8.8       17.3      17.3      12       9            0           0
+2     6         8.9       18.3      18.3      12.5     0            9           0
+
+pass  case                                total ms  model ms  calls  cache  skipped
+1     stroganoff-pressure-cooker          15.2      0.1       2      0      no
+1     chicken-airfryer-no-calorie-goal    7.8       0         1      0      no
+1     high-protein-airfryer               8.8       0         1      0      no
+1     chicken-rice-pressure-cooker        16.1      0.1       2      0      no
+1     unknown-ingredient-reported         8.5       0         1      0      no
+1     beans-pressure-cooker               17.3      0         2      0      no
+2     stroganoff-pressure-cooker          15.9      0         0      2      no
+2     chicken-airfryer-no-calorie-goal    8.8       0         0      1      no
+2     high-protein-airfryer               8.5       0         0      1      no
+2     chicken-rice-pressure-cooker        18.3      0         0      2      no
+2     unknown-ingredient-reported         8.9       0         0      1      no
+2     beans-pressure-cooker               16.3      0         0      2      no
+
+B) Simulated 800 ms model, default budget 25 s, cache on
+provider: mock | correction budget: 25 s | cache size: 64
+
+pass  requests  p50 ms    p95 ms    max ms    TACO ms  model calls  cache hits  corrections skipped
+1     6         808.4     1617.6    1617.6    11.2     9            0           0
+2     6         12        18        18        13.3     0            9           0
+
+pass  case                                total ms  model ms  calls  cache  skipped
+1     stroganoff-pressure-cooker          1615      1601.1    2      0      no
+1     chicken-airfryer-no-calorie-goal    808.4     800.5     1      0      no
+1     high-protein-airfryer               807.9     800.2     1      0      no
+1     chicken-rice-pressure-cooker        1615.8    1600.9    2      0      no
+1     unknown-ingredient-reported         808       800.4     1      0      no
+1     beans-pressure-cooker               1617.6    1600.4    2      0      no
+2     stroganoff-pressure-cooker          14.7      0         0      2      no
+2     chicken-airfryer-no-calorie-goal    9.3       0         0      1      no
+2     high-protein-airfryer               10.3      0         0      1      no
+2     chicken-rice-pressure-cooker        18        0         0      2      no
+2     unknown-ingredient-reported         12        0         0      1      no
+2     beans-pressure-cooker               17.5      0         0      2      no
+
+C) Simulated 800 ms model, budget 0.5 s, cache off
+provider: mock | correction budget: 0.5 s | cache size: 0
+
+pass  requests  p50 ms    p95 ms    max ms    TACO ms  model calls  cache hits  corrections skipped
+1     6         809       811.3     811.3     9.1      6            0           3
+
+pass  case                                total ms  model ms  calls  cache  skipped
+1     stroganoff-pressure-cooker          809.1     800.3     1      0      yes
+1     chicken-airfryer-no-calorie-goal    808.3     800.6     1      0      no
+1     high-protein-airfryer               808.6     800.3     1      0      no
+1     chicken-rice-pressure-cooker        811       800.6     1      0      yes
+1     unknown-ingredient-reported         809       800.1     1      0      no
+1     beans-pressure-cooker               811.3     800.3     1      0      yes

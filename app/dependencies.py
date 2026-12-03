@@ -22,12 +22,15 @@ def get_engine() -> RecipeEngine:
 
     llm: LLMClient = MockLLMClient()
     if s.llm_provider == "gemini":
-        llm = GeminiLLMClient(_require_key(s.gemini_api_key, "LLM_PROVIDER"), s.gemini_text_model)
+        llm = GeminiLLMClient(
+            _require_key(s.gemini_api_key, "LLM_PROVIDER"), s.gemini_text_model, timeout_s=s.gemini_timeout_seconds
+        )
 
     tts: TTSClient = MockTTSClient()
     if s.tts_provider == "gemini":
         tts = GeminiTTSClient(
-            _require_key(s.gemini_api_key, "TTS_PROVIDER"), s.gemini_tts_model, s.gemini_tts_voice
+            _require_key(s.gemini_api_key, "TTS_PROVIDER"), s.gemini_tts_model, s.gemini_tts_voice,
+            timeout_s=s.gemini_timeout_seconds,
         )
 
     return RecipeEngine(
@@ -36,4 +39,6 @@ def get_engine() -> RecipeEngine:
         llm=llm,
         tts=tts,
         audio_dir=s.audio_dir,
+        correction_budget_s=s.correction_budget_seconds,
+        cache_size=s.llm_cache_size,
     )

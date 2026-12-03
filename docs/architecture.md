@@ -81,6 +81,7 @@ flowchart TD
 - **Structured output.** Gemini is asked for JSON matching `RecipeDraft`. An invalid answer becomes an error, not bad data.
 - **Resilience.** 503/429 from Gemini are retried with backoff, then a fallback model is tried.
 - **Local data.** TACO is a CSV in the repo: no rate limits, Brazilian foods, same result every time.
+- **Latency under control.** Every model call has a timeout, every recipe carries its stage timings, identical prompts hit a cache, and the correction is skipped when the first answer was already slow.
 - **Thin interface.** The Streamlit screen has no business logic. It calls the same HTTP API as any client, so the API stays the single place where numbers and rules live.
 - **Bounded conversation.** The engine keeps recipes linked by `parent_id`. Only the last 4 requests go into a prompt, so the cost and the risk of drift do not grow with the conversation.
 - **Evaluation by code.** Quality metrics never call a model. The same function serves the API, the screen and the offline suite.
@@ -91,4 +92,4 @@ flowchart TD
 - Cooking time and temperature are checked against the overall range of each manual, not one range per food.
 - The scope check only refuses requests with no known food. Mixed requests rely on the system instruction.
 - Recipes and conversations live in memory only (lost on restart). A database is the next step, with logging and authentication.
-- Gemini calls can be slow. Timeouts and streaming are planned.
+- Gemini calls can be slow. There is a timeout, a cache and a budget for the correction, but no streaming yet. See [`performance.md`](performance.md).

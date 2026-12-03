@@ -46,12 +46,13 @@ class MockTTSClient:
 class GeminiTTSClient:
     name = "gemini"
 
-    def __init__(self, api_key: str, model: str, voice: str):
+    def __init__(self, api_key: str, model: str, voice: str, timeout_s: float = 60):
         from google import genai
         from google.genai import types
 
         self._client = genai.Client(
-            api_key=api_key, http_options=types.HttpOptions(api_version="v1beta")
+            api_key=api_key,
+            http_options=types.HttpOptions(api_version="v1beta", timeout=int(timeout_s * 1000)),
         )
         self._model = model
         self._voice = voice

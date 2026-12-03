@@ -1,3 +1,5 @@
+import time
+
 from fastapi import Depends, FastAPI, Request
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
@@ -37,6 +39,15 @@ app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 app.include_router(recipes.router)
 app.include_router(conversation.router)
 app.include_router(catalog.router)
+
+
+@app.middleware("http")
+async def server_timing(request: Request, call_next):
+    """Tempo de cada requisição no cabeçalho padrão Server-Timing (visível no DevTools)."""
+    start = time.perf_counter()
+    response = await call_next(request)
+    response.headers["Server-Timing"] = f"app;dur={(time.perf_counter() - start) * 1000:.1f}"
+    return response
 
 
 @app.exception_handler(OutOfScope)

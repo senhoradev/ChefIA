@@ -133,6 +133,7 @@ def test_first_message_adapts_the_recipe_and_shows_the_numbers(app_test):
     assert app_test.subheader[0].value == "Strogonoff de frango cremoso hiperproteico"
     assert {m.label for m in app_test.metric} >= {"Proteína", "Calorias", "Gordura", "Carboidratos"}
     assert any(m.label == "Nota geral" for m in app_test.metric)
+    assert any("Tempo de resposta" in c.value for c in app_test.caption)
 
 
 def test_next_messages_refine_the_same_recipe_and_fill_the_history(app_test):

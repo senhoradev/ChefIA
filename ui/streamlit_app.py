@@ -108,6 +108,13 @@ def render_recipe(recipe: dict) -> None:
     st.caption(
         f"{recipe['equipment_label']}, {recipe['servings']} porções. Gerada por: {recipe['generated_by']}."
     )
+    timings = recipe.get("timings")
+    if timings:
+        cached = ", resposta do cache" if timings["cache_hits"] else ""
+        st.caption(
+            f"Tempo de resposta: {timings['total_ms'] / 1000:.2f} s. Modelo: {timings['llm_ms'] / 1000:.2f} s "
+            f"em {timings['llm_calls']} chamada(s){cached}. TACO: {timings['taco_ms']:.0f} ms."
+        )
     cols = st.columns(4)
     cols[0].metric("Proteína", f"{per['protein_g']:g} g", f"{check['protein_delta_g']:+g} g da meta")
     delta = check["calories_delta_kcal"]

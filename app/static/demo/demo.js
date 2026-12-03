@@ -123,19 +123,22 @@
         raise HTTPException(status_code=502, detail=str(exc)) from exc`,
     },
     deps: {
-      file: "app/dependencies.py", fn: "get_engine()", start: 19, hl: [[5, 7]],
+      file: "app/dependencies.py", fn: "get_engine()", start: 19, hl: [[5, 9]],
       text: `@lru_cache
 def get_engine() -> RecipeEngine:
     s = get_settings()
 
     llm: LLMClient = MockLLMClient()
     if s.llm_provider == "gemini":
-        llm = GeminiLLMClient(_require_key(s.gemini_api_key, "LLM_PROVIDER"), s.gemini_text_model)
+        llm = GeminiLLMClient(
+            _require_key(s.gemini_api_key, "LLM_PROVIDER"), s.gemini_text_model, timeout_s=s.gemini_timeout_seconds
+        )
 
     tts: TTSClient = MockTTSClient()
     if s.tts_provider == "gemini":
         tts = GeminiTTSClient(
-            _require_key(s.gemini_api_key, "TTS_PROVIDER"), s.gemini_tts_model, s.gemini_tts_voice
+            _require_key(s.gemini_api_key, "TTS_PROVIDER"), s.gemini_tts_model, s.gemini_tts_voice,
+            timeout_s=s.gemini_timeout_seconds,
         )`,
     },
     validate: {
@@ -229,7 +232,7 @@ Referências do equipamento:
                 ingredients.append(DraftIngredient(name=item.name, grams=item.grams))`,
     },
     gemini: {
-      file: "app/services/llm.py", fn: "GeminiLLMClient.generate_recipe()", start: 178, hl: [[2, 5], [11, 12]],
+      file: "app/services/llm.py", fn: "GeminiLLMClient.generate_recipe()", start: 182, hl: [[2, 5], [11, 12]],
       text: `        config = types.GenerateContentConfig(
             system_instruction=SYSTEM_INSTRUCTION,
             response_mime_type="application/json",
@@ -254,24 +257,24 @@ Referências do equipamento:
                     time.sleep(2 ** attempt)`,
     },
     check: {
-      file: "app/services/recipe_engine.py", fn: "RecipeEngine._attempt() / _generate()", start: 177, hl: [[5, 8], [13, 15]],
-      text: `    def _attempt(self, ctx: RecipeContext, req: AdaptRequest):
-        draft = self.llm.generate_recipe(ctx)
+      file: "app/services/recipe_engine.py", fn: "RecipeEngine._attempt() / _generate()", start: 217, hl: [[5, 6], [11, 15]],
+      text: `    def _attempt(self, ctx: RecipeContext, req: AdaptRequest, stats: _Stats):
+        draft = self._call_llm(ctx, stats)
         if not draft.ingredients or not draft.steps:
             raise LLMError("O modelo devolveu uma receita sem ingredientes ou sem passos.")
-        nutrition = self.foods.calculate(
-            [(i.name, i.grams) for i in draft.ingredients], req.servings
-        )
+        nutrition = self._calculate(draft.ingredients, req.servings, stats)
         return draft, nutrition, evaluate_goal(nutrition.per_serving, req.goal)
 
-    def _generate(self, ctx: RecipeContext, req: AdaptRequest):
+    def _generate(self, ctx: RecipeContext, req: AdaptRequest, stats: _Stats):
         """Gera a receita; se errar a meta ou o equipamento, pede uma correção ao LLM."""
-        best = self._attempt(ctx, req)
+        best = self._attempt(ctx, req, stats)
         feedback = self._feedback(best, req)
-        if feedback:
+        if feedback and self._over_budget(stats):
+            stats.correction_skipped = True  # uma 2ª chamada lenta dobraria a espera
+        elif feedback:
             ctx.feedback = feedback
             try:
-                retry = self._attempt(ctx, req)
+                retry = self._attempt(ctx, req, stats)
             except LLMError:
                 return best
             # fica com a tentativa com menos problemas de equipamento e mais perto da meta
@@ -280,8 +283,8 @@ Referências do equipamento:
         return best`,
     },
     response: {
-      file: "app/services/recipe_engine.py", fn: "RecipeEngine.adapt()", start: 170, hl: [[1, 6]],
-      text: `            warnings=build_warnings(nutrition.unmatched, check, nutrition.per_serving, req.goal, issues),
+      file: "app/services/recipe_engine.py", fn: "RecipeEngine.adapt()", start: 210, hl: [[1, 6]],
+      text: `            warnings=build_warnings(nutrition.unmatched, check, nutrition.per_serving, req.goal, issues) + notes,
             disclaimer=DISCLAIMER,
             generated_by=self.llm.name,
         )
@@ -295,12 +298,13 @@ Referências do equipamento:
     renderRecipe(data);`,
     },
     audio: {
-      file: "app/services/recipe_engine.py", fn: "RecipeEngine.generate_audio()", start: 242, hl: [[3, 5]],
+      file: "app/services/recipe_engine.py", fn: "RecipeEngine.generate_audio()", start: 316, hl: [[3, 6]],
       text: `    def generate_audio(self, recipe_id: str) -> AudioResponse:
         recipe = self.get(recipe_id)
         script = self.narration_script(recipe)
-        wav = self.tts.synthesize(script)
-        (self.audio_dir / f"{recipe.id}.wav").write_bytes(wav)
+        path = self.audio_dir / f"{recipe.id}.wav"
+        if not (recipe.audio_url and path.exists()):  # áudio já gerado: não chama a voz de novo
+            path.write_bytes(self.tts.synthesize(script))
         url = f"/static/audio/{recipe.id}.wav"
         recipe.audio_url = url
         return AudioResponse(recipe_id=recipe.id, audio_url=url, script_chars=len(script))`,

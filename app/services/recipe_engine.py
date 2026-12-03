@@ -1,6 +1,10 @@
 import re
+import threading
 import uuid
+from collections import OrderedDict
+from dataclasses import dataclass
 from pathlib import Path
+from time import perf_counter
 
 from app.schemas.recipe import (
     AdaptRequest,
@@ -12,12 +16,14 @@ from app.schemas.recipe import (
     GoalCheck,
     IngredientIn,
     Macros,
+    RecipeDraft,
     RecipeResponse,
     RecipeStep,
+    Timings,
 )
 from app.services.equipment import EquipmentCatalog
 from app.services.evaluation import equipment_issues, evaluate_recipe
-from app.services.llm import LLMClient, LLMError, RecipeContext
+from app.services.llm import LLMClient, LLMError, RecipeContext, build_prompt
 from app.services.nutrition import FoodTable
 from app.services.tts import TTSClient
 
@@ -37,6 +43,17 @@ class RecipeNotFound(KeyError):
 
 class OutOfScope(ValueError):
     """O pedido não parece ser sobre culinária: nenhum ingrediente existe na tabela de alimentos."""
+
+
+@dataclass
+class _Stats:
+    """Tempos de uma geração, acumulados entre a 1ª tentativa e a correção."""
+
+    taco_ms: float = 0.0
+    llm_ms: float = 0.0
+    llm_calls: int = 0
+    cache_hits: int = 0
+    correction_skipped: bool = False
 
 
 def evaluate_goal(per_serving: Macros, goal: Goal) -> GoalCheck:
@@ -113,6 +130,8 @@ class RecipeEngine:
         llm: LLMClient,
         tts: TTSClient,
         audio_dir: Path,
+        correction_budget_s: float | None = 25.0,
+        cache_size: int = 64,
     ):
         self.foods = foods
         self.equipment = equipment
@@ -120,8 +139,12 @@ class RecipeEngine:
         self.tts = tts
         self.audio_dir = Path(audio_dir)
         self.audio_dir.mkdir(parents=True, exist_ok=True)
+        self.correction_budget_s = correction_budget_s  # None: sempre pede a correção
+        self.cache_size = cache_size  # 0: sem cache
         self._recipes: dict[str, RecipeResponse] = {}
         self._requests: dict[str, AdaptRequest] = {}
+        self._draft_cache: OrderedDict[tuple[int, str], RecipeDraft] = OrderedDict()
+        self._cache_lock = threading.Lock()
 
     def adapt(
         self,
@@ -129,9 +152,9 @@ class RecipeEngine:
         parent: RecipeResponse | None = None,
         instruction: str | None = None,
     ) -> RecipeResponse:
-        base = self.foods.calculate(
-            [(i.name, i.grams) for i in req.ingredients], req.servings
-        )
+        started = perf_counter()
+        stats = _Stats()
+        base = self._calculate(req.ingredients, req.servings, stats)
         if all(item.macros is None for item in base.items):
             raise OutOfScope(
                 "Nenhum ingrediente foi encontrado na tabela TACO. O ChefIA só adapta receitas "
@@ -145,10 +168,26 @@ class RecipeEngine:
             previous_recipe=self._summary(parent) if parent else None,
             instructions=self._recent_instructions(parent, instruction) if instruction else [],
         )
-        draft, nutrition, check = self._generate(ctx, req)
+        draft, nutrition, check = self._generate(ctx, req, stats)
         issues = equipment_issues(draft.steps, req.equipment, self.equipment)
+        notes = (
+            [
+                f"A correção automática não foi pedida: o modelo levou {stats.llm_ms / 1000:.1f} s "
+                f"e o limite é {self.correction_budget_s:g} s."
+            ]
+            if stats.correction_skipped
+            else []
+        )
         recipe_id = uuid.uuid4().hex[:10]
         self._requests[recipe_id] = req
+        timings = Timings(
+            total_ms=round((perf_counter() - started) * 1000, 1),
+            taco_ms=round(stats.taco_ms, 1),
+            llm_ms=round(stats.llm_ms, 1),
+            llm_calls=stats.llm_calls,
+            cache_hits=stats.cache_hits,
+            correction_skipped=stats.correction_skipped,
+        )
 
         recipe = RecipeResponse(
             id=recipe_id,
@@ -158,6 +197,7 @@ class RecipeEngine:
             servings=req.servings,
             parent_id=parent.id if parent else None,
             instruction=instruction,
+            timings=timings,
             ingredients=draft.ingredients,
             substitutions=draft.substitutions,
             steps=[
@@ -167,36 +207,70 @@ class RecipeEngine:
             equipment_notes=draft.equipment_notes,
             nutrition=nutrition,
             goal_check=check,
-            warnings=build_warnings(nutrition.unmatched, check, nutrition.per_serving, req.goal, issues),
+            warnings=build_warnings(nutrition.unmatched, check, nutrition.per_serving, req.goal, issues) + notes,
             disclaimer=DISCLAIMER,
             generated_by=self.llm.name,
         )
         self._recipes[recipe.id] = recipe
         return recipe
 
-    def _attempt(self, ctx: RecipeContext, req: AdaptRequest):
-        draft = self.llm.generate_recipe(ctx)
+    def _attempt(self, ctx: RecipeContext, req: AdaptRequest, stats: _Stats):
+        draft = self._call_llm(ctx, stats)
         if not draft.ingredients or not draft.steps:
             raise LLMError("O modelo devolveu uma receita sem ingredientes ou sem passos.")
-        nutrition = self.foods.calculate(
-            [(i.name, i.grams) for i in draft.ingredients], req.servings
-        )
+        nutrition = self._calculate(draft.ingredients, req.servings, stats)
         return draft, nutrition, evaluate_goal(nutrition.per_serving, req.goal)
 
-    def _generate(self, ctx: RecipeContext, req: AdaptRequest):
+    def _generate(self, ctx: RecipeContext, req: AdaptRequest, stats: _Stats):
         """Gera a receita; se errar a meta ou o equipamento, pede uma correção ao LLM."""
-        best = self._attempt(ctx, req)
+        best = self._attempt(ctx, req, stats)
         feedback = self._feedback(best, req)
-        if feedback:
+        if feedback and self._over_budget(stats):
+            stats.correction_skipped = True  # uma 2ª chamada lenta dobraria a espera
+        elif feedback:
             ctx.feedback = feedback
             try:
-                retry = self._attempt(ctx, req)
+                retry = self._attempt(ctx, req, stats)
             except LLMError:
                 return best
             # fica com a tentativa com menos problemas de equipamento e mais perto da meta
             if self._rank(retry, req) < self._rank(best, req):
                 best = retry
         return best
+
+    def _over_budget(self, stats: _Stats) -> bool:
+        return self.correction_budget_s is not None and stats.llm_ms > self.correction_budget_s * 1000
+
+    def _calculate(self, ingredients, servings: int, stats: _Stats):
+        start = perf_counter()
+        try:
+            return self.foods.calculate([(i.name, i.grams) for i in ingredients], servings)
+        finally:
+            stats.taco_ms += (perf_counter() - start) * 1000
+
+    def _call_llm(self, ctx: RecipeContext, stats: _Stats) -> RecipeDraft:
+        """Chama o modelo, ou reaproveita a resposta de um prompt idêntico já respondido."""
+        key = (id(self.llm), build_prompt(ctx))
+        with self._cache_lock:
+            cached = self._draft_cache.get(key)
+            if cached is not None:
+                self._draft_cache.move_to_end(key)
+        if cached is not None:
+            stats.cache_hits += 1
+            return cached.model_copy(deep=True)
+
+        start = perf_counter()
+        try:
+            draft = self.llm.generate_recipe(ctx)
+        finally:
+            stats.llm_ms += (perf_counter() - start) * 1000
+            stats.llm_calls += 1
+        if self.cache_size > 0 and draft.ingredients and draft.steps:
+            with self._cache_lock:
+                self._draft_cache[key] = draft.model_copy(deep=True)
+                while len(self._draft_cache) > self.cache_size:
+                    self._draft_cache.popitem(last=False)
+        return draft
 
     def _issues(self, attempt, req: AdaptRequest) -> list[str]:
         return equipment_issues(attempt[0].steps, req.equipment, self.equipment)
@@ -242,8 +316,9 @@ class RecipeEngine:
     def generate_audio(self, recipe_id: str) -> AudioResponse:
         recipe = self.get(recipe_id)
         script = self.narration_script(recipe)
-        wav = self.tts.synthesize(script)
-        (self.audio_dir / f"{recipe.id}.wav").write_bytes(wav)
+        path = self.audio_dir / f"{recipe.id}.wav"
+        if not (recipe.audio_url and path.exists()):  # áudio já gerado: não chama a voz de novo
+            path.write_bytes(self.tts.synthesize(script))
         url = f"/static/audio/{recipe.id}.wav"
         recipe.audio_url = url
         return AudioResponse(recipe_id=recipe.id, audio_url=url, script_chars=len(script))

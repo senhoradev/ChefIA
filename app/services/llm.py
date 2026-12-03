@@ -164,11 +164,15 @@ class GeminiLLMClient:
     name = "gemini"
     FALLBACK_MODEL = "gemini-3.5-flash"
 
-    def __init__(self, api_key: str, model: str, client=None):
+    def __init__(self, api_key: str, model: str, client=None, timeout_s: float = 60):
         if client is None:
             from google import genai
+            from google.genai import types
 
-            client = genai.Client(api_key=api_key)
+            # sem tempo limite, uma chamada travada segura a requisição indefinidamente
+            client = genai.Client(
+                api_key=api_key, http_options=types.HttpOptions(timeout=int(timeout_s * 1000))
+            )
         self._client = client
         self._model = model
 

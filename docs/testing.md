@@ -4,8 +4,8 @@
 
 | Item | Result |
 |---|---|
-| Tests | **152 passed, 0 failed** (about 10 s) |
-| Line coverage of `app/` and `ui/` | **100%** (935 statements, 0 missed) |
+| Tests | **173 passed, 0 failed** (about 12 s) |
+| Line coverage of `app/` and `ui/` | **100%** (1045 statements, 0 missed) |
 | Integration tests | **17**, using the real TACO data (597 foods) |
 | User acceptance scenarios | **11 tests** for UA-01 to UA-10, see [`acceptance-tests.md`](acceptance-tests.md) |
 | Needs network or API key | No. Everything external is mocked or faked |
@@ -22,17 +22,19 @@ Coverage measures which lines ran, not whether the assertions are good enough. I
 .\.venv\Scripts\python.exe -m pytest tests/test_acceptance.py -v
 .\.venv\Scripts\python.exe -m pytest --cov=app --cov=ui --cov-report=term-missing
 .\.venv\Scripts\python.exe scripts\run_eval.py --out docs\evidence\eval-report.txt
+.\.venv\Scripts\python.exe scripts\measure_latency.py --passes 2
 ```
 
 ## Evidence files
 
 | File | What it shows |
 |---|---|
-| [`evidence/pytest-output.txt`](evidence/pytest-output.txt) | Verbose run of all 152 tests, each marked PASSED |
+| [`evidence/pytest-output.txt`](evidence/pytest-output.txt) | Verbose run of all 173 tests, each marked PASSED |
 | [`evidence/integration-output.txt`](evidence/integration-output.txt) | Only the 17 integration tests |
 | [`evidence/acceptance-output.txt`](evidence/acceptance-output.txt) | Only the 11 acceptance tests |
 | [`evidence/coverage.txt`](evidence/coverage.txt) | Coverage per file, 100% total |
 | [`evidence/eval-report.txt`](evidence/eval-report.txt) | Report of the offline evaluation suite with the mock |
+| [`evidence/latency-report.txt`](evidence/latency-report.txt) | Latency per stage, cache and correction budget, see [`performance.md`](performance.md) |
 | [`evidence/smoke-run.txt`](evidence/smoke-run.txt) | `curl` calls against a running `uvicorn` server, with real responses |
 
 ## Test layers
@@ -50,6 +52,7 @@ Coverage measures which lines ran, not whether the assertions are good enough. I
 | `tests/test_eval_suite.py` | 10 | Integration | The 6 evaluation cases on the real TACO table, determinism, error rows, report text |
 | `tests/test_acceptance.py` | 11 | **Acceptance** | UA-01 to UA-10 as a user would do them, see [`acceptance-tests.md`](acceptance-tests.md) |
 | `tests/test_ui.py` | 19 | Integration | The HTTP client against the real API in memory, and the Streamlit screen with Streamlit's `AppTest` (chat, history, audio, errors, new conversation) |
+| `tests/test_latency.py` | 21 | Component | Timings in the response, `Server-Timing` header, answer cache (hits, copies, size, off), correction budget, audio generated once, Gemini timeouts, latency report |
 | `tests/test_demo_snippets.py` | 15 | Guard | Every code snippet of the presentation demo still matches its source file at the stated line |
 
 ## Integration tests in detail

@@ -133,6 +133,17 @@ class RecipeStep(BaseModel):
     minutes: int | None = None
 
 
+class Timings(BaseModel):
+    total_ms: float = Field(description="Tempo total da geração no servidor.")
+    taco_ms: float = Field(description="Busca e cálculo na TACO, somando todas as tentativas.")
+    llm_ms: float = Field(description="Tempo esperando o modelo, somando todas as chamadas.")
+    llm_calls: int = Field(description="Chamadas feitas ao modelo (1, ou 2 com correção).")
+    cache_hits: int = Field(description="Respostas do modelo reaproveitadas do cache.")
+    correction_skipped: bool = Field(
+        default=False, description="A correção não foi pedida porque a 1ª resposta demorou demais."
+    )
+
+
 class RecipeResponse(BaseModel):
     id: str
     title: str
@@ -151,6 +162,7 @@ class RecipeResponse(BaseModel):
     audio_url: str | None = None
     parent_id: str | None = None
     instruction: str | None = None
+    timings: Timings | None = None
 
 
 class AudioResponse(BaseModel):

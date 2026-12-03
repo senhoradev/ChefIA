@@ -121,6 +121,10 @@ More detail (layers, responsibilities, design decisions): [`docs/architecture.md
 
 Details and limits: [`docs/evaluation.md`](docs/evaluation.md). User acceptance scenarios: [`docs/acceptance-tests.md`](docs/acceptance-tests.md).
 
+## Latency
+
+Every Gemini call has a timeout (60 s). Each recipe reports the time of each stage in `timings`, and every response has a `Server-Timing` header. Identical prompts are answered from a cache, the audio is generated once, and the automatic correction is skipped when the first answer already took longer than 25 s. `scripts/measure_latency.py` measures it. Details and numbers: [`docs/performance.md`](docs/performance.md).
+
 ## Tests
 
 ```powershell
@@ -128,7 +132,7 @@ Details and limits: [`docs/evaluation.md`](docs/evaluation.md). User acceptance 
 .\.venv\Scripts\python.exe -m pytest --cov=app --cov=ui --cov-report=term-missing
 ```
 
-152 tests pass in about 10 s with 100% line coverage of `app/` and `ui/`. They include 17 integration tests that run the real TACO data through HTTP, the engine and the AI clients, 11 user acceptance scenarios, and tests of the Streamlit screen. No test needs the network or an API key. Details and results: [`docs/testing.md`](docs/testing.md).
+173 tests pass in about 12 s with 100% line coverage of `app/` and `ui/`. They include 17 integration tests that run the real TACO data through HTTP, the engine and the AI clients, 11 user acceptance scenarios, and tests of the Streamlit screen. No test needs the network or an API key. Details and results: [`docs/testing.md`](docs/testing.md).
 
 ## Project layout
 
@@ -141,7 +145,7 @@ app/
   static/            web interface (index.html), theme, generated audio
   dependencies.py    chooses mock or Gemini from .env
 ui/                  Streamlit chat interface and its HTTP client
-scripts/             run_eval.py (offline evaluation suite)
+scripts/             run_eval.py (evaluation suite), measure_latency.py (latency report)
 tests/               unit, API, resilience, integration, acceptance and UI tests
 docs/                architecture, evaluation, testing, acceptance tests, evidence
 ```
@@ -152,7 +156,7 @@ The home page has a **"API por dentro"** button that opens an animated walkthrou
 
 ## Known limits and next steps
 
-- The Gemini integration works but can be slow, so it is not production-ready. The mock is the default.
+- Gemini can be slow. Every call now has a timeout, and the time of each stage is measured, but real Gemini latency has not been measured here. The mock is the default.
 - Fuzzy matching sometimes picks the wrong food (for example "tomato purée" for "tomato"). Better matching and a user confirmation step are planned.
 - Cooking time and temperature checks use the overall range of each manual, not one range per food, so a wrong time for a specific food can still pass.
 - The scope check only refuses requests with no known food. A request that mixes food and other topics is handled by the system instruction, which is not a guarantee.

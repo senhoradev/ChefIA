@@ -20,4 +20,4 @@ tests/test_acceptance.py::test_ua09_a_missing_recipe_says_so PASSED      [ 81%]
 tests/test_acceptance.py::test_ua10_cooking_times_stay_inside_the_manual_ranges[_stroganoff] PASSED [ 90%]
 tests/test_acceptance.py::test_ua10_cooking_times_stay_inside_the_manual_ranges[_chicken_airfryer] PASSED [100%]
 
-============================= 11 passed in 0.41s ==============================
+============================= 11 passed in 0.45s ==============================
