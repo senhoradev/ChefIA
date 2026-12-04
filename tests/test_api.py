@@ -79,3 +79,9 @@ def test_tema_xp_usa_fonte_do_sistema_e_cantos_retos(client):
     assert "Tahoma" in css and "border-radius: 0" in css
     assert "Silkscreen" not in css and "Chakra" not in css
     assert client.get("/").status_code == 200
+
+
+def test_pagina_tem_conversa_historico_e_avaliacao(client):
+    html = client.get("/").text
+    assert 'id="conversation"' in html
+    assert all(path in html for path in ("/refine", "/history", "/evaluation"))

@@ -94,7 +94,7 @@
 
   const CODE = {
     payload: {
-      file: "app/static/index.html", fn: "payload()", start: 107, hl: [[3, 9]],
+      file: "app/static/index.html", fn: "payload()", start: 108, hl: [[3, 9]],
       text: `function payload() {
   const calories = $("#calories").value;
   return {
@@ -107,7 +107,7 @@
     },`,
     },
     fetch: {
-      file: "app/static/index.html", fn: "submit → fetch()", start: 225, hl: [[1, 1], [4, 4]],
+      file: "app/static/index.html", fn: "submit → fetch()", start: 229, hl: [[1, 1], [4, 4]],
       text: `    const res = await fetch("/recipes/adapt", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -292,7 +292,7 @@ Referências do equipamento:
         return recipe`,
     },
     screen: {
-      file: "app/static/index.html", fn: "submit → renderRecipe()", start: 230, hl: [[3, 3]],
+      file: "app/static/index.html", fn: "submit → renderRecipe()", start: 234, hl: [[3, 3]],
       text: `    const data = await res.json();
     if (!res.ok) throw new Error(formatApiError(data, res.status));
     renderRecipe(data);`,

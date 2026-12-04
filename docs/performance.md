@@ -13,7 +13,7 @@ Almost all of the waiting is the model. The code path (validation, TACO search, 
 | Change | Where | Effect |
 |---|---|---|
 | Request timeout on every Gemini call (text and voice), default 60 s | `GEMINI_TIMEOUT_SECONDS`, `GeminiLLMClient`, `GeminiTTSClient` | A hung call fails with a clear 502 instead of waiting forever. A timeout is not retried |
-| Time per stage in every recipe | `timings` in the response: `total_ms`, `taco_ms`, `llm_ms`, `llm_calls`, `cache_hits`, `correction_skipped` | Shows where the time went. The Streamlit screen shows it under each recipe |
+| Time per stage in every recipe | `timings` in the response: `total_ms`, `taco_ms`, `llm_ms`, `llm_calls`, `cache_hits`, `correction_skipped` | Shows where the time went. The web page shows it under each recipe |
 | `Server-Timing` header on every response | `app/main.py` | The request time is visible in the browser DevTools, with no extra tool |
 | Time budget for the correction, default 25 s | `CORRECTION_BUDGET_SECONDS` | If the first model answer already took longer than the budget, the second call is not made. The recipe comes back with a warning that says so |
 | Cache of model answers, default 64 | `LLM_CACHE_SIZE` | An identical prompt is answered from memory. Retries, a page reload or the same demo run twice do not call the model again |

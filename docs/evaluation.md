@@ -2,7 +2,7 @@
 
 ## What is evaluated
 
-Every recipe can be scored with `GET /recipes/{id}/evaluation`. The scores are calculated by code from the response, so no model judges another model. The same function (`evaluate_recipe` in `app/services/evaluation.py`) is used by the API, the Streamlit screen and the offline suite.
+Every recipe can be scored with `GET /recipes/{id}/evaluation`. The scores are calculated by code from the response, so no model judges another model. The same function (`evaluate_recipe` in `app/services/evaluation.py`) is used by the API, the web page and the offline suite.
 
 | Metric | Score (0 to 1) | Passes when |
 |---|---|---|

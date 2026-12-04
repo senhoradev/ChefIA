@@ -11,7 +11,7 @@ An API that receives a recipe, the available ingredients, the equipment and a go
 2. a nutrition table calculated deterministically from TACO;
 3. a step-by-step calibrated for the equipment;
 4. the same step-by-step as audio, to listen to with busy hands;
-5. a way to adjust the recipe in a conversation (Streamlit chat) and to measure its quality.
+5. a way to adjust the recipe in a conversation and to measure its quality, in a plain HTML and JavaScript page.
 
 ## User and use cases
 A person who trains or tracks their diet and cooks at home with an air fryer or an electric pressure cooker.

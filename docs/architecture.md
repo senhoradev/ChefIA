@@ -6,8 +6,7 @@ ChefIA is a small layered API. The rule that shapes everything: **code owns the 
 
 ```mermaid
 flowchart LR
-    C1["Streamlit chat<br/>(ui/streamlit_app.py)"] -->|"HTTP"| R
-    C2["Web page (static/index.html)<br/>or Swagger"] -->|"HTTP"| R["Routes<br/>api/routes"]
+    C2["Web page (static/index.html)<br/>HTML + JS, or Swagger"] -->|"HTTP"| R["Routes<br/>api/routes"]
     R --> S["Schemas<br/>Pydantic validation"]
     S --> E["RecipeEngine<br/>(orchestrator + conversation)"]
     E --> F["FoodTable<br/>TACO CSV, 597 foods"]
@@ -23,7 +22,7 @@ flowchart LR
 
 | Layer | Files | Responsibility |
 |---|---|---|
-| Interface | `ui/streamlit_app.py`, `app/static/index.html`, `/docs` (Swagger) | Collect input, show the recipe, nutrition, evaluation and audio. The Streamlit chat keeps the conversation and talks to the API only through `ui/client.py` |
+| Interface | `app/static/index.html`, `/docs` (Swagger) | Plain HTML and JavaScript. Collect input, show the recipe, nutrition bars, audio player, the conversation (adjust and history), the evaluation and the response time |
 | Routes | `app/api/routes/` | HTTP only: status codes, error mapping (`LLMError`/`TTSError` become 502, unknown id becomes 404, `OutOfScope` becomes 422) |
 | Schemas | `app/schemas/recipe.py` | Input limits and response contracts. Also generate the OpenAPI docs |
 | Orchestrator | `app/services/recipe_engine.py` | The pipeline, the scope check, the goal and equipment checks, the correction retry, the conversation chain and bounded context, the audio script |
@@ -82,7 +81,7 @@ flowchart TD
 - **Resilience.** 503/429 from Gemini are retried with backoff, then a fallback model is tried.
 - **Local data.** TACO is a CSV in the repo: no rate limits, Brazilian foods, same result every time.
 - **Latency under control.** Every model call has a timeout, every recipe carries its stage timings, identical prompts hit a cache, and the correction is skipped when the first answer was already slow.
-- **Thin interface.** The Streamlit screen has no business logic. It calls the same HTTP API as any client, so the API stays the single place where numbers and rules live.
+- **Thin interface.** The web page has no business logic. It calls the same HTTP API as any client, so the API stays the single place where numbers and rules live.
 - **Bounded conversation.** The engine keeps recipes linked by `parent_id`. Only the last 4 requests go into a prompt, so the cost and the risk of drift do not grow with the conversation.
 - **Evaluation by code.** Quality metrics never call a model. The same function serves the API, the screen and the offline suite.
 

@@ -166,3 +166,8 @@ td.num { text-align: right; white-space: nowrap; font-weight: 700; }
 audio { width: 100%; margin-top: 14px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .disclaimer { color: var(--muted); font-size: .92rem; margin-top: 20px; }
+
+/* conversa: pedido de ajuste e avaliação */
+.refine-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+td.ok { color: var(--green-dark); }
+td.bad { color: var(--danger); }

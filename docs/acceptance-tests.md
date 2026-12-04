@@ -25,20 +25,20 @@ Result: 11 passed. Proof: [`evidence/acceptance-output.txt`](evidence/acceptance
 | UA-09 | I ask for a recipe that does not exist | I get 404 with "Receita não encontrada." | `test_ua09_...` |
 | UA-10 | I read the cooking times of any recipe | They are inside the manual ranges, with no equipment warning | `test_ua10_...` (2 recipes) |
 
-## Manual checklist (Streamlit interface)
+## Manual checklist (web interface)
 
 Start the API and the interface as in the README, then check:
 
 | ID | Steps | Expected |
 |---|---|---|
-| M-01 | Open `http://localhost:8501` | The sidebar says "API online" and shows the active model and voice |
-| M-02 | Type "Strogonoff de frango cremoso" in the chat | A recipe appears with protein, calories, fat and carbohydrates, a protein bar and a warning if the goal is missed |
-| M-03 | Type "mais proteína" | A second recipe appears with more protein, and the sidebar history lists 2 steps |
-| M-04 | Open the Avaliação tab | An overall score and a table of metrics, each with passed or failed |
-| M-05 | Open the Áudio tab and click the button | An audio player appears and plays the steps |
-| M-06 | Change the ingredients to something that is not food and start a new conversation | An error message appears in the chat, and no recipe is shown |
-| M-07 | Stop the API and reload | The sidebar says the API could not be reached |
-| M-08 | Click "Nova conversa" | The chat and the history are cleared |
+| M-01 | Open `http://127.0.0.1:8000/` | The form appears with an example recipe and ingredients |
+| M-02 | Click "Adaptar receita" | A recipe appears with the protein and calorie bars, the nutrition table, a warning if the goal is missed and the response time |
+| M-03 | In "Conversa e avaliação", type "mais proteína" and click "Ajustar" | A new recipe appears with more protein, and the history lists 2 steps |
+| M-04 | Look at "Avaliação de qualidade" | An overall score and one line per metric, each with passou or falhou |
+| M-05 | Click "Ouvir passo a passo" | An audio player appears and plays the steps |
+| M-06 | Replace the ingredients with things that are not food and adapt | An error message appears, and no recipe is shown |
+| M-07 | Type a protein goal of 500 g and adapt | An error message names the field |
+| M-08 | Open `/docs` | Swagger lists every endpoint, including refine, history and evaluation |
 
 ## Before a real acceptance session
 

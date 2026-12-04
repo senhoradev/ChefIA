@@ -55,6 +55,7 @@
   </form>
 
   <section id="result" hidden></section>
+  <section id="conversation" hidden></section>
 </main>
 
 <script>
@@ -154,6 +155,8 @@ function renderRecipe(r) {
         el("h2", { text: r.title }),
         el("span", { class: "tag", text: `${r.equipment_label}, ${r.servings} ${r.servings === 1 ? "porção" : "porções"}` }),
       ),
+      r.instruction ? el("p", { class: "hint", text: `Ajuste pedido: ${r.instruction}` }) : null,
+      r.timings ? el("p", { class: "hint", text: timingsText(r.timings) }) : null,
       meter("Proteína", per.protein_g, goal.protein_g_per_serving, "g", r.goal_check.protein_ok),
       goal.calories_kcal_per_serving
         ? meter("Calorias", per.calories_kcal, goal.calories_kcal_per_serving, "kcal", r.goal_check.calories_ok !== false)
@@ -190,6 +193,7 @@ function renderRecipe(r) {
   root.hidden = false;
   $("#audio-btn").addEventListener("click", () => loadAudio(r.id));
   root.scrollIntoView({ block: "start" });
+  renderConversation(r.id);
 }
 
 async function loadAudio(id) {
@@ -237,6 +241,97 @@ $("#form").addEventListener("submit", async (event) => {
     submit.textContent = "Adaptar receita";
   }
 });
+
+/* ---------- conversa: ajuste, histórico, avaliação e tempos ---------- */
+
+const METRIC_LABELS = {
+  protein_goal: "Meta de proteína",
+  calorie_goal: "Meta de calorias",
+  taco_coverage: "Alimentos na TACO",
+  equipment_times: "Tempos do equipamento",
+  structure: "Estrutura da receita",
+};
+
+async function getJson(url, options) {
+  const res = await fetch(url, options);
+  const data = await res.json();
+  if (!res.ok) throw new Error(formatApiError(data, res.status));
+  return data;
+}
+
+function timingsText(t) {
+  const cache = t.cache_hits ? ", resposta do cache" : "";
+  const skipped = t.correction_skipped ? ", correção pulada por tempo" : "";
+  return `Tempo de resposta: ${(t.total_ms / 1000).toFixed(2)} s. Modelo: ${(t.llm_ms / 1000).toFixed(2)} s ` +
+    `em ${t.llm_calls} chamada(s)${cache}${skipped}. TACO: ${Math.round(t.taco_ms)} ms.`;
+}
+
+async function renderConversation(id) {
+  let history, report;
+  try {
+    [history, report] = await Promise.all([
+      getJson(`/recipes/${id}/history`),
+      getJson(`/recipes/${id}/evaluation`),
+    ]);
+  } catch (err) {
+    showError(err.message);
+    return;
+  }
+
+  const input = el("input", { type: "text", id: "instruction", maxlength: "500",
+    placeholder: "Ex.: mais proteína, menos calorias, sem cebola" });
+  const button = el("button", { type: "submit", text: "Ajustar" });
+  const form = el("form", { class: "refine", novalidate: "" },
+    el("label", { for: "instruction", text: "Peça um ajuste nesta receita" }),
+    el("div", { class: "refine-row" }, input, button));
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    refine(id, input.value.trim(), button);
+  });
+
+  $("#conversation").replaceChildren(
+    el("div", { class: "panel" },
+      el("div", { class: "titlebar", text: "Conversa e avaliação" }),
+      el("div", { class: "body" },
+        form,
+        el("h3", { text: "Histórico da conversa" }),
+        el("ol", { class: "steps" }, history.turns.map(t => el("li", {},
+          t.instruction || "Receita inicial",
+          el("span", { class: "minutes", text: ` (${t.protein_g_per_serving} g de proteína, ${t.calories_kcal_per_serving} kcal por porção)` })))),
+        el("h3", { text: `Avaliação de qualidade: ${Math.round(report.overall_score * 100)} de 100` }),
+        el("table", {},
+          el("tbody", {}, report.metrics.map(m => el("tr", {},
+            el("th", { text: METRIC_LABELS[m.name] || m.name }),
+            el("td", { text: m.detail }),
+            el("td", { class: "num " + (m.passed ? "ok" : "bad"), text: m.passed ? "passou" : "falhou" }))))),
+        el("p", { class: "hint", text: "As notas são calculadas pelo código, sem IA. O histórico mostra os pedidos até esta receita." }),
+      ),
+    ),
+  );
+  $("#conversation").hidden = false;
+}
+
+async function refine(id, instruction, button) {
+  if (instruction.length < 3) {
+    showError("Escreva um pedido de ajuste com pelo menos 3 letras.");
+    return;
+  }
+  showError("");
+  button.disabled = true;
+  button.textContent = "Ajustando…";
+  try {
+    renderRecipe(await getJson(`/recipes/${id}/refine`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ instruction }),
+    }));
+  } catch (err) {
+    showError(err.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Ajustar";
+  }
+}
 </script>
 
 <!-- DEMO DE APRESENTAÇÃO. Para remover: apague esta linha e a pasta app/static/demo -->

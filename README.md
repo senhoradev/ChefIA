@@ -21,15 +21,9 @@ Open `http://127.0.0.1:8000/`. The default `.env` uses the **mock** AI and voice
 
 To use Gemini, set `LLM_PROVIDER=gemini` and/or `TTS_PROVIDER=gemini` and `GEMINI_API_KEY=...` in `.env`, then restart.
 
-### Streamlit chat interface
+### Web interface
 
-With the API running, open a second terminal:
-
-```powershell
-.\.venv\Scripts\python.exe -m streamlit run ui/streamlit_app.py
-```
-
-It opens at `http://localhost:8501`. Describe a recipe, then keep chatting to adjust it ("more protein", "fewer calories"). The sidebar keeps the conversation history, and each recipe has tabs for nutrition, quality evaluation and audio. The screen only talks to the API over HTTP.
+The interface is plain HTML and JavaScript (`app/static/index.html`), served by the API itself. Fill in the form to adapt a recipe. Below the result, the "Conversa e avaliação" window lets you keep adjusting it ("mais proteína", "menos calorias"), shows the conversation history and the quality evaluation, and each recipe shows its response time. The page only talks to the API over HTTP.
 
 ## API
 
@@ -67,8 +61,7 @@ Component map: who talks to whom. The orchestrator (`RecipeEngine`) coordinates 
 
 ```mermaid
 flowchart LR
-    C1["Streamlit chat<br/>(ui/streamlit_app.py)"] -->|"HTTP"| R
-    C2["Web page or Swagger"] -->|"HTTP"| R["Routes<br/>api/routes"]
+    C2["Web page (HTML + JS)<br/>or Swagger"] -->|"HTTP"| R["Routes<br/>api/routes"]
     R --> S["Schemas<br/>Pydantic validation"]
     S --> E["RecipeEngine<br/>(orchestrator + conversation)"]
     E --> F["FoodTable<br/>TACO CSV, 597 foods"]
@@ -129,10 +122,10 @@ Every Gemini call has a timeout (60 s). Each recipe reports the time of each sta
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -v
-.\.venv\Scripts\python.exe -m pytest --cov=app --cov=ui --cov-report=term-missing
+.\.venv\Scripts\python.exe -m pytest --cov=app --cov-report=term-missing
 ```
 
-173 tests pass in about 12 s with 100% line coverage of `app/` and `ui/`. They include 17 integration tests that run the real TACO data through HTTP, the engine and the AI clients, 11 user acceptance scenarios, and tests of the Streamlit screen. No test needs the network or an API key. Details and results: [`docs/testing.md`](docs/testing.md).
+155 tests pass in about 5 s with 100% line coverage of `app/`. They include 17 integration tests that run the real TACO data through HTTP, the engine and the AI clients and 11 user acceptance scenarios. No test needs the network or an API key. Details and results: [`docs/testing.md`](docs/testing.md).
 
 ## Project layout
 
@@ -144,9 +137,8 @@ app/
   data/              taco.csv, equipment_profiles.json, eval_cases.json
   static/            web interface (index.html), theme, generated audio
   dependencies.py    chooses mock or Gemini from .env
-ui/                  Streamlit chat interface and its HTTP client
 scripts/             run_eval.py (evaluation suite), measure_latency.py (latency report)
-tests/               unit, API, resilience, integration, acceptance and UI tests
+tests/               unit, API, resilience, integration and acceptance tests
 docs/                architecture, evaluation, testing, acceptance tests, evidence
 ```
 
