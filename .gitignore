@@ -6,3 +6,7 @@ app/static/audio/*
 !app/static/audio/.gitkeep
 .idea/
 .coverage
+
+# material de apresentação, só local
+presentation/
+docs/presentation.md
