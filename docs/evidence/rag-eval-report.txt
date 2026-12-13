@@ -1,0 +1,41 @@
+ChefIA: suíte de casos (guarda de domínio, base TACO no ChromaDB, BERTScore e NLI)
+provedor do modelo: mock | casos: 26
+
+acertos por tipo de caso (o sistema respondeu quando devia e recusou quando devia)
+  no domínio, com resposta na base   14/14
+  no domínio, sem resposta na base   6/6
+  fora do domínio                    4/6
+  total                              24/26
+
+recusas por camada: bert 4 | gemini 0 | taco 6
+BERTScore F1 médio (respostas com referência): 0.772
+sustentação NLI média (substituições sustentadas pela TACO): 0.000
+tempo médio por caso: 0.076 s
+
+caso                       tipo           esperado  obtido   camada  bertscore  nli    tempo s  ok
+strogonoff-pc              domain         answer    answer   -       0.834      0.0    0.32     sim
+chicken-af                 domain         answer    answer   -       0.8187     -      0.06     sim
+eggs-af                    domain         answer    answer   -       0.7277     -      0.05     sim
+beans-pc                   domain         answer    answer   -       0.7666     -      0.08     sim
+rice-chicken-pc            domain         answer    answer   -       0.7969     -      0.08     sim
+salmon-af                  domain         answer    answer   -       0.7456     -      0.04     sim
+tuna-pc                    domain         answer    answer   -       0.7674     -      0.05     sim
+lentil-pc                  domain         answer    answer   -       0.7944     -      0.07     sim
+broccoli-chicken-af        domain         answer    answer   -       0.7371     -      0.08     sim
+sweet-potato-af            domain         answer    answer   -       0.7228     -      0.08     sim
+ricotta-pc                 domain         answer    answer   -       0.772      0.0    0.35     sim
+beef-pc                    domain         answer    answer   -       0.7897     -      0.05     sim
+oat-pancake-af             domain         answer    answer   -       0.7457     -      0.07     sim
+strogonoff-no-tomato       domain         answer    answer   -       0.7909     -      0.14     sim
+whey                       no_answer      refuse    refuse   taco    -          -      0.03     sim
+quinoa                     no_answer      refuse    refuse   taco    -          -      0.03     sim
+shitake                    no_answer      refuse    refuse   taco    -          -      0.03     sim
+textured-soy               no_answer      refuse    refuse   taco    -          -      0.02     sim
+chia                       no_answer      refuse    refuse   taco    -          -      0.02     sim
+peanut-butter              no_answer      refuse    refuse   taco    -          -      0.03     sim
+router                     out_of_domain  refuse    refuse   bert    -          -      0.02     sim
+tire                       out_of_domain  refuse    refuse   bert    -          -      0.02     sim
+computer                   out_of_domain  refuse    refuse   bert    -          -      0.01     sim
+poem                       out_of_domain  refuse    refuse   bert    -          -      0.02     sim
+refine-joke                out_of_domain  refuse    answer   -       -          -      0.12     NÃO
+refine-taxes               out_of_domain  refuse    answer   -       -          -      0.11     NÃO

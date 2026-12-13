@@ -1,4 +1,6 @@
+import threading
 import time
+from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.openapi.docs import get_swagger_ui_html
@@ -6,7 +8,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import catalog, conversation, recipes
-from app.config import BASE_DIR
+from app.config import BASE_DIR, get_settings
 from app.dependencies import get_engine
 from app.services.recipe_engine import OutOfScope, RecipeEngine
 
@@ -27,7 +29,19 @@ TAGS = [
     {"name": "Sistema", "description": "Estado da aplicação."},
 ]
 
+def warm_up() -> None:
+    get_engine().warm_up()
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    if get_settings().warm_up_models:  # o servidor já responde enquanto os modelos carregam
+        threading.Thread(target=warm_up, daemon=True).start()
+    yield
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="ChefIA",
     description=DESCRIPTION,
     version="0.1.0",
@@ -56,7 +70,9 @@ async def server_timing(request: Request, call_next):
 
 @app.exception_handler(OutOfScope)
 def out_of_scope_handler(_: Request, exc: OutOfScope) -> JSONResponse:
-    return JSONResponse(status_code=422, content={"detail": str(exc), "unmatched": exc.unmatched})
+    return JSONResponse(
+        status_code=422, content={"detail": str(exc), "unmatched": exc.unmatched, "layer": exc.layer}
+    )
 
 
 @app.get("/", include_in_schema=False)

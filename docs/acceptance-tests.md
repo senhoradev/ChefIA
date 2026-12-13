@@ -33,10 +33,11 @@ Start the API and the interface as in the README, then check:
 |---|---|---|
 | M-01 | Open `http://127.0.0.1:8000/` | The form appears with an example recipe and ingredients |
 | M-02 | Click "Adaptar receita" | A recipe appears with the protein and calorie bars, the nutrition table, a warning if the goal is missed and the response time |
-| M-03 | In "Conversa e avaliação", type "mais proteína" and click "Ajustar" | A new recipe appears with more protein, and the history lists 2 steps |
+| M-03 | In "Conversa e avaliação", type "sem cebola" and click "Ajustar" | A new recipe appears without onion, with the same goal, and the history lists 2 steps |
 | M-04 | Look at "Avaliação de qualidade" | An overall score and one line per metric, each with passou or falhou |
 | M-05 | Click "Ouvir passo a passo" | An audio player appears and plays the steps |
 | M-06 | Replace one ingredient with "notebook" and another with "frango recheado", then adapt | A "Conferir ingredientes" window opens. "frango recheado" offers up to 2 TACO suggestions plus "Descartar". "notebook" offers only "Descartar". "Continuar" stays disabled until each item is chosen, then the recipe is made |
+| M-07 | Clear "Receita ou ideia" and click "Adaptar receita", then reload the page | A message asks for at least 3 letters and nothing is sent. After the reload, the fields keep what was typed |
 | M-07 | Type a protein goal of 500 g and adapt | An error message names the field |
 | M-08 | Open `/docs` | Swagger lists every endpoint, including refine, history and evaluation |
 

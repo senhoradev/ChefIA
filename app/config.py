@@ -24,6 +24,18 @@ class Settings(BaseSettings):
     correction_budget_seconds: float = 25
     llm_cache_size: int = 64
 
+    # Base de conhecimento (TACO no ChromaDB), guarda de domínio e avaliação NLI.
+    # "off" desliga a peça; os modelos são baixados do Hugging Face na primeira execução.
+    knowledge_provider: Literal["chroma", "off"] = "chroma"
+    embedding_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+    chroma_dir: Path = BASE_DIR / "data" / "chroma"
+    domain_max_distance: float = 0.85  # camada 1: mais longe que isso da TACO é fora do domínio
+    context_max_distance: float = 0.6  # passo 3: alimentos mais longe não entram no prompt
+    domain_llm_check: bool = True  # camada 2: pergunta ao modelo se o texto está no domínio
+    nli_provider: Literal["transformers", "off"] = "transformers"
+    nli_model: str = "MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7"
+    warm_up_models: bool = True  # carrega os modelos em segundo plano quando o servidor sobe
+
     taco_path: Path = BASE_DIR / "data" / "taco.csv"
     equipment_path: Path = BASE_DIR / "data" / "equipment_profiles.json"
     audio_dir: Path = BASE_DIR / "static" / "audio"

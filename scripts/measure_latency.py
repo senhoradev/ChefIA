@@ -34,6 +34,7 @@ def main() -> None:
     args = parser.parse_args()
 
     engine = get_engine()
+    engine.warm_up()  # carrega os modelos locais antes de medir o tempo
     if args.simulate_ms:
         engine.llm = SlowLLM(engine.llm, args.simulate_ms / 1000)
     if args.budget is not None:

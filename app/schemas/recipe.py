@@ -142,6 +142,8 @@ class Timings(BaseModel):
     correction_skipped: bool = Field(
         default=False, description="A correção não foi pedida porque a 1ª resposta demorou demais."
     )
+    guard_ms: float = Field(default=0.0, description="Guarda de domínio: camada BERT e camada Gemini.")
+    knowledge_ms: float = Field(default=0.0, description="Busca do contexto na base (ChromaDB).")
 
 
 class RecipeResponse(BaseModel):
@@ -163,6 +165,9 @@ class RecipeResponse(BaseModel):
     parent_id: str | None = None
     instruction: str | None = None
     timings: Timings | None = None
+    context: list[str] = Field(
+        default_factory=list, description="Alimentos da TACO achados no ChromaDB e enviados ao modelo."
+    )
 
 
 class AudioResponse(BaseModel):

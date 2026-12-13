@@ -1,8 +1,9 @@
 """Avaliação de qualidade de uma receita gerada.
 
-Tudo aqui é determinístico: as métricas são calculadas pelo código a partir da resposta,
-sem chamar nenhum modelo. Servem para medir se o LLM (ou o mock) respeitou a meta, a tabela
-TACO e as faixas do equipamento.
+Cinco métricas são determinísticas: calculadas pelo código a partir da resposta, sem chamar
+nenhum modelo. Medem se o LLM (ou o mock) respeitou a meta, a tabela TACO e as faixas do
+equipamento. A sexta (sustentação) usa um modelo NLI local para ver se os motivos das
+substituições se apoiam nas linhas da TACO.
 """
 
 import re
@@ -17,6 +18,9 @@ from app.schemas.recipe import (
     RecipeStep,
 )
 from app.services.equipment import EquipmentCatalog
+from app.services.knowledge import comparison_text, food_document
+from app.services.nli import NLIModel
+from app.services.nutrition import FoodTable
 
 OVEN_TEMPERATURE = re.compile(r"(\d{2,3})\s*°\s*C")
 MIN_TEMPERATURE_TO_CHECK = 100  # abaixo disso é temperatura de segurança (ex.: 74 °C no centro)
@@ -30,6 +34,7 @@ WEIGHTS = {
     "taco_coverage": 0.20,
     "equipment_times": 0.20,
     "structure": 0.10,
+    "grounding": 0.15,
 }
 
 
@@ -62,7 +67,36 @@ def _clip(value: float) -> float:
     return round(max(0.0, min(1.0, value)), 3)
 
 
-def evaluate_recipe(recipe: RecipeResponse, catalog: EquipmentCatalog) -> EvaluationReport:
+def grounding_metric(recipe: RecipeResponse, foods: FoodTable, nli: NLIModel) -> MetricResult | None:
+    """Sustentação (NLI): cada motivo de substituição contra as linhas da TACO dos dois alimentos."""
+    claims = []
+    for sub in recipe.substitutions:
+        original, replacement = foods.match(sub.original), foods.match(sub.replacement)
+        if original and replacement:
+            premise = comparison_text(original, replacement)
+        else:  # só um dos dois está na TACO: a premissa é a linha dele
+            premise = " ".join(food_document(food) for food in (original, replacement) if food)
+        if premise and sub.reason.strip():
+            claims.append((premise, sub.reason))
+    if not claims:  # sem substituição com alimentos da TACO: nada para conferir
+        return None
+    labels = [nli.predict(premise, hypothesis).label for premise, hypothesis in claims]
+    supported = labels.count("entailment")
+    contradicted = labels.count("contradiction")
+    return MetricResult(
+        name="grounding",
+        score=_clip(supported / len(labels)),
+        passed=contradicted == 0,
+        detail=(
+            f"{supported} de {len(labels)} motivos sustentados pela TACO, "
+            f"{contradicted} contradito(s), {len(labels) - supported - contradicted} sem relação"
+        ),
+    )
+
+
+def evaluate_recipe(
+    recipe: RecipeResponse, catalog: EquipmentCatalog, grounding: MetricResult | None = None
+) -> EvaluationReport:
     per = recipe.nutrition.per_serving
     check = recipe.goal_check
     metrics: list[MetricResult] = []
@@ -133,6 +167,9 @@ def evaluate_recipe(recipe: RecipeResponse, catalog: EquipmentCatalog) -> Evalua
             detail="falhou em: " + ", ".join(failed) if failed else "estrutura completa",
         )
     )
+
+    if grounding:
+        metrics.append(grounding)
 
     total_weight = sum(WEIGHTS[m.name] for m in metrics)
     overall = sum(WEIGHTS[m.name] * m.score for m in metrics) / total_weight

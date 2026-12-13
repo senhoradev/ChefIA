@@ -10,3 +10,6 @@ app/static/audio/*
 # material de apresentação, só local
 presentation/
 docs/presentation.md
+
+# base vetorial gerada a partir da TACO (recriada sozinha)
+app/data/chroma/

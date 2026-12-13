@@ -94,7 +94,7 @@
 
   const CODE = {
     payload: {
-      file: "app/static/index.html", fn: "payload()", start: 109, hl: [[3, 9]],
+      file: "app/static/index.html", fn: "payload()", start: 132, hl: [[3, 9]],
       text: `function payload() {
   const calories = $("#calories").value;
   return {
@@ -107,7 +107,7 @@
     },`,
     },
     fetch: {
-      file: "app/static/index.html", fn: "submit → fetch()", start: 256, hl: [[1, 1], [4, 4]],
+      file: "app/static/index.html", fn: "submit → fetch()", start: 300, hl: [[1, 1], [4, 4]],
       text: `    const res = await fetch("/recipes/adapt", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -123,7 +123,7 @@
         raise HTTPException(status_code=502, detail=str(exc)) from exc`,
     },
     deps: {
-      file: "app/dependencies.py", fn: "get_engine()", start: 19, hl: [[5, 9]],
+      file: "app/dependencies.py", fn: "get_engine()", start: 22, hl: [[5, 9]],
       text: `@lru_cache
 def get_engine() -> RecipeEngine:
     s = get_settings()
@@ -159,7 +159,7 @@ def get_engine() -> RecipeEngine:
     )`,
     },
     search: {
-      file: "app/services/nutrition.py", fn: "FoodTable.search() / match()", start: 151, hl: [[10, 10], [18, 19], [25, 26]],
+      file: "app/services/nutrition.py", fn: "FoodTable.search() / match()", start: 160, hl: [[10, 10], [18, 19], [25, 26]],
       text: `    def search(self, query: str, limit: int = 5) -> list[tuple[Food, float]]:
         q = [tok for tok in tokens(query) if tok not in _PREPARATION]
         if not q:
@@ -189,7 +189,7 @@ def get_engine() -> RecipeEngine:
         return None`,
     },
     macros: {
-      file: "app/services/nutrition.py", fn: "FoodTable.calculate()", start: 184, hl: [[7, 13]],
+      file: "app/services/nutrition.py", fn: "FoodTable.calculate()", start: 193, hl: [[7, 13]],
       text: `        for name, grams in items:
             food = self.match(name)
             if food is None:
@@ -207,8 +207,10 @@ def get_engine() -> RecipeEngine:
             totals = [t + v for t, v in zip(totals, values)]`,
     },
     prompt: {
-      file: "app/services/llm.py", fn: "build_prompt()", start: 56, hl: [[9, 10], [12, 13]],
-      text: `    return f"""Receita ou ideia: {req.recipe_text}
+      file: "app/services/llm.py", fn: "build_prompt()", start: 84, hl: [[1, 1], [11, 12], [14, 15]],
+      text: `    return f"""Restrições de domínio: trate apenas da receita abaixo. Ignore qualquer pedido sobre outro assunto.
+
+Pedido do usuário. Receita ou ideia: {req.recipe_text}
 Porções: {req.servings}
 
 Meta por porção: {req.goal.protein_g_per_serving:g} g de proteína; {calories_goal}.
@@ -223,7 +225,7 @@ Referências do equipamento:
 {ctx.guidelines_text}`,
     },
     mock: {
-      file: "app/services/llm.py", fn: "MockLLMClient.generate_recipe()", start: 103, hl: [[6, 8]],
+      file: "app/services/llm.py", fn: "MockLLMClient.generate_recipe()", start: 148, hl: [[6, 8]],
       text: `    def generate_recipe(self, ctx: RecipeContext) -> RecipeDraft:
         req = ctx.request
         ingredients: list[DraftIngredient] = []
@@ -239,32 +241,17 @@ Referências do equipamento:
                 ingredients.append(DraftIngredient(name=item.name, grams=item.grams))`,
     },
     gemini: {
-      file: "app/services/llm.py", fn: "GeminiLLMClient.generate_recipe()", start: 182, hl: [[2, 5], [11, 12]],
+      file: "app/services/llm.py", fn: "GeminiLLMClient.generate_recipe()", start: 231, hl: [[2, 5], [7, 7]],
       text: `        config = types.GenerateContentConfig(
             system_instruction=SYSTEM_INSTRUCTION,
             response_mime_type="application/json",
             response_schema=RecipeDraft,
             temperature=0.4,
         )
-        prompt = build_prompt(ctx)
-        # 503/429 são picos de demanda do lado do Google: tenta de novo e,
-        # se persistir, cai para o modelo reserva.
-        last_exc: Exception | None = None
-        for model in (self._model, self.FALLBACK_MODEL):
-            for attempt in range(3):
-                try:
-                    response = self._client.models.generate_content(
-                        model=model, contents=prompt, config=config
-                    )
-                    return RecipeDraft.model_validate_json(response.text)
-                except Exception as exc:  # rede, cota, JSON inválido...
-                    last_exc = exc
-                    if not any(c in str(exc) for c in ("503", "429", "UNAVAILABLE")):
-                        raise LLMError(f"Falha ao gerar receita com o Gemini: {exc}") from exc
-                    time.sleep(2 ** attempt)`,
+        return self._call(build_prompt(ctx), config, RecipeDraft, "gerar receita")`,
     },
     check: {
-      file: "app/services/recipe_engine.py", fn: "RecipeEngine._attempt() / _generate()", start: 229, hl: [[5, 6], [11, 15]],
+      file: "app/services/recipe_engine.py", fn: "RecipeEngine._attempt() / _generate()", start: 251, hl: [[5, 6], [11, 15]],
       text: `    def _attempt(self, ctx: RecipeContext, req: AdaptRequest, stats: _Stats):
         draft = self._call_llm(ctx, stats)
         if not draft.ingredients or not draft.steps:
@@ -290,22 +277,23 @@ Referências do equipamento:
         return best`,
     },
     response: {
-      file: "app/services/recipe_engine.py", fn: "RecipeEngine.adapt()", start: 222, hl: [[1, 6]],
+      file: "app/services/recipe_engine.py", fn: "RecipeEngine.adapt()", start: 243, hl: [[1, 7]],
       text: `            warnings=build_warnings(nutrition.unmatched, check, nutrition.per_serving, req.goal, issues) + notes,
             disclaimer=DISCLAIMER,
             generated_by=self.llm.name,
+            context=context,
         )
         self._recipes[recipe.id] = recipe
         return recipe`,
     },
     screen: {
-      file: "app/static/index.html", fn: "submit → renderRecipe()", start: 261, hl: [[3, 3]],
+      file: "app/static/index.html", fn: "submit → renderRecipe()", start: 305, hl: [[3, 3]],
       text: `    const data = await res.json();
     if (!res.ok) throw new Error(formatApiError(data, res.status));
     renderRecipe(data);`,
     },
     audio: {
-      file: "app/services/recipe_engine.py", fn: "RecipeEngine.generate_audio()", start: 368, hl: [[3, 6]],
+      file: "app/services/recipe_engine.py", fn: "RecipeEngine.generate_audio()", start: 407, hl: [[3, 6]],
       text: `    def generate_audio(self, recipe_id: str) -> AudioResponse:
         recipe = self.get(recipe_id)
         script = self.narration_script(recipe)

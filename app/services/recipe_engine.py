@@ -24,8 +24,11 @@ from app.schemas.recipe import (
     Timings,
 )
 from app.services.equipment import EquipmentCatalog
-from app.services.evaluation import equipment_issues, evaluate_recipe
+from app.services.evaluation import equipment_issues, evaluate_recipe, grounding_metric
+from app.services.guard import REFUSAL, DomainGuard
+from app.services.knowledge import KnowledgeBase
 from app.services.llm import LLMClient, LLMError, RecipeContext, build_prompt
+from app.services.nli import NLIModel
 from app.services.nutrition import MATCH_THRESHOLD, FoodTable
 from app.services.tts import TTSClient
 
@@ -34,11 +37,13 @@ DISCLAIMER = (
     "Não substitui orientação de nutricionista. Aves e carnes devem atingir pelo menos 74 °C no centro."
 )
 
+STEP_NUMBER = re.compile(r"^\s*(passo\s*)?\d+\s*[.)\-:º°]*\s*", re.IGNORECASE)  # "1. ", "2) ", "Passo 3: "
 PROTEIN_TOLERANCE = 0.95
 CALORIES_TOLERANCE = 0.10
 MAX_CONTEXT_TURNS = 4  # pedidos recentes que entram no prompt de um ajuste
 SUGGESTIONS = 2  # alimentos da TACO oferecidos no lugar de um ingrediente desconhecido
 SUGGESTION_MIN_SCORE = 0.45  # abaixo disso a sugestão não tem relação com o que foi digitado
+CONTEXT_CHUNKS = 6  # alimentos da TACO que entram no prompt como contexto
 
 
 class RecipeNotFound(KeyError):
@@ -46,11 +51,12 @@ class RecipeNotFound(KeyError):
 
 
 class OutOfScope(ValueError):
-    """Há ingrediente que não existe na tabela de alimentos: o pedido não segue."""
+    """O pedido não segue: o texto está fora do domínio ou há ingrediente fora da TACO."""
 
-    def __init__(self, message: str, unmatched: list[str] | None = None):
+    def __init__(self, message: str, unmatched: list[str] | None = None, layer: str = "taco"):
         super().__init__(message)
         self.unmatched = unmatched or []
+        self.layer = layer  # quem recusou: "bert", "gemini" ou "taco"
 
 
 @dataclass
@@ -62,6 +68,8 @@ class _Stats:
     llm_calls: int = 0
     cache_hits: int = 0
     correction_skipped: bool = False
+    guard_ms: float = 0.0
+    knowledge_ms: float = 0.0
 
 
 def evaluate_goal(per_serving: Macros, goal: Goal) -> GoalCheck:
@@ -140,6 +148,10 @@ class RecipeEngine:
         audio_dir: Path,
         correction_budget_s: float | None = 25.0,
         cache_size: int = 64,
+        guard: DomainGuard | None = None,
+        knowledge: KnowledgeBase | None = None,
+        nli: NLIModel | None = None,
+        context_max_distance: float = 1.0,
     ):
         self.foods = foods
         self.equipment = equipment
@@ -153,6 +165,10 @@ class RecipeEngine:
         self._requests: dict[str, AdaptRequest] = {}
         self._draft_cache: OrderedDict[tuple[int, str], RecipeDraft] = OrderedDict()
         self._cache_lock = threading.Lock()
+        self.guard = guard  # None: sem guarda de domínio no texto livre
+        self.knowledge = knowledge  # None: sem contexto do ChromaDB no prompt
+        self.nli = nli  # None: avaliação sem a métrica de sustentação
+        self.context_max_distance = context_max_distance
 
     def adapt(
         self,
@@ -162,10 +178,12 @@ class RecipeEngine:
     ) -> RecipeResponse:
         started = perf_counter()
         stats = _Stats()
+        self._check_domain(instruction or req.recipe_text, stats)  # camadas 1 e 2
         base = self._calculate(req.ingredients, req.servings, stats)
         unknown = [item.name for item in base.items if item.macros is None]
         if unknown:  # nada é inventado: cada ingrediente precisa existir na TACO
             raise OutOfScope(self._unknown_message(unknown, len(base.items)), unknown)
+        context = self._context(req, instruction, stats)
         ctx = RecipeContext(
             request=req,
             base_nutrition=base,
@@ -173,6 +191,7 @@ class RecipeEngine:
             guidelines_text=self.equipment.as_prompt_text(req.equipment),
             previous_recipe=self._summary(parent) if parent else None,
             instructions=self._recent_instructions(parent, instruction) if instruction else [],
+            knowledge=context,
         )
         draft, nutrition, check = self._generate(ctx, req, stats)
         dropped = list(nutrition.unmatched)
@@ -199,6 +218,8 @@ class RecipeEngine:
             llm_calls=stats.llm_calls,
             cache_hits=stats.cache_hits,
             correction_skipped=stats.correction_skipped,
+            guard_ms=round(stats.guard_ms, 1),
+            knowledge_ms=round(stats.knowledge_ms, 1),
         )
 
         recipe = RecipeResponse(
@@ -213,7 +234,7 @@ class RecipeEngine:
             ingredients=draft.ingredients,
             substitutions=draft.substitutions,
             steps=[
-                RecipeStep(order=n, text=s.text, minutes=s.minutes)
+                RecipeStep(order=n, text=STEP_NUMBER.sub("", s.text).strip() or s.text, minutes=s.minutes)
                 for n, s in enumerate(draft.steps, start=1)
             ],
             equipment_notes=draft.equipment_notes,
@@ -222,6 +243,7 @@ class RecipeEngine:
             warnings=build_warnings(nutrition.unmatched, check, nutrition.per_serving, req.goal, issues) + notes,
             disclaimer=DISCLAIMER,
             generated_by=self.llm.name,
+            context=context,
         )
         self._recipes[recipe.id] = recipe
         return recipe
@@ -249,6 +271,24 @@ class RecipeEngine:
             if self._rank(retry, req) < self._rank(best, req):
                 best = retry
         return best
+
+    def _check_domain(self, text: str, stats: _Stats) -> None:
+        if self.guard is None:
+            return
+        result = self.guard.check(text)
+        stats.guard_ms += result.elapsed_ms
+        if not result.allowed:
+            raise OutOfScope(REFUSAL, layer=result.layer)
+
+    def _context(self, req: AdaptRequest, instruction: str | None, stats: _Stats) -> list[str]:
+        """Passo 3: alimentos da TACO parecidos com o pedido, buscados no ChromaDB."""
+        if self.knowledge is None:
+            return []
+        start = perf_counter()
+        query = ". ".join([instruction or req.recipe_text, ", ".join(i.name for i in req.ingredients)])
+        chunks = self.knowledge.search(query, k=CONTEXT_CHUNKS)
+        stats.knowledge_ms += (perf_counter() - start) * 1000
+        return [c.text for c in chunks if c.distance <= self.context_max_distance]
 
     def _over_budget(self, stats: _Stats) -> bool:
         return self.correction_budget_s is not None and stats.llm_ms > self.correction_budget_s * 1000
@@ -357,8 +397,7 @@ class RecipeEngine:
         ]
         total = len(recipe.steps)
         for step in recipe.steps:
-            text = re.sub(r"^\s*\d+\s*[.)\-:]\s*", "", step.text)
-            line = f"Passo {step.order} de {total}. {text}"
+            line = f"Passo {step.order} de {total}. {STEP_NUMBER.sub('', step.text)}"
             if step.minutes:
                 line += f" Tempo: {step.minutes} minutos."
             parts.append(line)
@@ -427,5 +466,14 @@ class RecipeEngine:
         steps = " | ".join(s.text[:120] for s in recipe.steps[:8])
         return f"{recipe.title}. Ingredientes: {ingredients}. Passos: {steps}"
 
+    def warm_up(self) -> None:
+        """Carrega os modelos locais (BERT e NLI) antes do primeiro pedido, que senão leva segundos a mais."""
+        if self.knowledge:
+            self.knowledge.search("frango", k=1)
+        if self.nli:
+            self.nli.predict("Frango tem proteína.", "Frango tem proteína.")
+
     def evaluate(self, recipe_id: str) -> EvaluationReport:
-        return evaluate_recipe(self.get(recipe_id), self.equipment)
+        recipe = self.get(recipe_id)
+        grounding = grounding_metric(recipe, self.foods, self.nli) if self.nli else None
+        return evaluate_recipe(recipe, self.equipment, grounding)

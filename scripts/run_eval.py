@@ -26,7 +26,9 @@ def main() -> None:
     parser.add_argument("--out", type=Path, help="arquivo onde salvar o relatório")
     args = parser.parse_args()
 
-    report = format_report(run_suite(get_engine(), load_cases(args.cases)))
+    engine = get_engine()
+    engine.warm_up()  # carrega os modelos locais antes de medir o tempo
+    report = format_report(run_suite(engine, load_cases(args.cases)))
     sys.stdout.reconfigure(encoding="utf-8")
     print(report)
     if args.out:

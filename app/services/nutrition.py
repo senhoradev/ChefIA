@@ -29,6 +29,7 @@ _PARTS = {"gema", "clara"}
 UNASKED_PART_FACTOR = 0.8
 WRONG_STATE_FACTOR = 0.6  # "frango frito" não pode virar "frango grelhado": as calorias mudam
 MATCH_THRESHOLD = 0.6
+_PAGE_HEADER = "Número do"
 TYPO_MIN_LENGTH = 5  # palavras curtas não são corrigidas
 TYPO_LONG_WORD = 8  # a partir daqui, aceita até 2 letras de diferença
 
@@ -112,16 +113,24 @@ class FoodTable:
     def __len__(self) -> int:
         return len(self._foods)
 
+    def all(self) -> list[Food]:
+        return list(self._foods)
+
     @classmethod
     def from_csv(cls, path: Path) -> "FoodTable":
         foods = []
+        category = ""
         with open(path, encoding="utf-8-sig", newline="") as f:
             for row in csv.DictReader(f):
+                # O CSV herdou o cabeçalho de página do PDF da TACO: depois de uma quebra de página,
+                # a categoria vem como "Número do". Ela continua a mesma do alimento anterior.
+                if not row["categoria"].startswith(_PAGE_HEADER):
+                    category = row["categoria"]
                 foods.append(
                     Food(
                         id=int(row["id"]),
                         name=row["nome"],
-                        category=row["categoria"],
+                        category=category,
                         kcal=_to_float(row["energia_kcal"]),
                         protein=_to_float(row["proteina_g"]),
                         fat=_to_float(row["lipidios_g"]),

@@ -86,11 +86,32 @@ function addRow(name = "", grams = "") {
     el("input", { type: "number", min: "1", max: "5000", placeholder: "g", "aria-label": "Gramas", value: grams }),
     el("button", { type: "button", class: "quiet", text: "Remover" }),
   );
-  $("button", row).addEventListener("click", () => row.remove());
+  $("button", row).addEventListener("click", () => { row.remove(); saveDraft(); });
   $("#ingredients").append(row);
 }
-EXAMPLE.forEach(([n, g]) => addRow(n, g));
-$("#add").addEventListener("click", () => addRow());
+
+/* O formulário fica salvo na aba: recarregar a página não apaga o que foi digitado. */
+const DRAFT_KEY = "chefia-form";
+const FIELDS = ["recipe", "equipment", "servings", "protein", "calories"];
+
+function saveDraft() {
+  const rows = [...document.querySelectorAll(".ing-row")].map(row => [...row.querySelectorAll("input")].map(i => i.value));
+  const fields = Object.fromEntries(FIELDS.map(id => [id, $("#" + id).value]));
+  sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ fields, rows }));
+}
+
+function restoreDraft() {
+  let draft = null;
+  try { draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY)); } catch { draft = null; }
+  if (!draft) return false;
+  FIELDS.forEach(id => { if (id in draft.fields) $("#" + id).value = draft.fields[id]; });
+  draft.rows.forEach(([n, g]) => addRow(n, g));
+  return true;
+}
+
+if (!restoreDraft()) EXAMPLE.forEach(([n, g]) => addRow(n, g));
+$("#add").addEventListener("click", () => { addRow(); saveDraft(); });
+$("#form").addEventListener("input", saveDraft);
 
 function showError(message) {
   const box = $("#error");
@@ -103,6 +124,8 @@ function formatApiError(data, status) {
   if (Array.isArray(data?.detail)) {
     return data.detail.map(d => `${d.loc.slice(1).join(" > ")}: ${d.msg}`).join("\n");
   }
+  const layers = { bert: "camada 1, BERT", gemini: "camada 2, Gemini" };
+  if (data?.layer in layers) return `${data.detail} (recusado pela ${layers[data.layer]})`;
   return data?.detail || `Erro ${status} ao falar com a API.`;
 }
 
@@ -127,6 +150,21 @@ function payload() {
 
 /* Linhas em branco são ignoradas. Linha pela metade ou fora dos limites vira um aviso aqui,
    em vez de um pedido que o servidor recusaria com 422. */
+/* Os mesmos limites da API, conferidos antes de enviar: o erro aparece aqui e nada é perdido. */
+function formProblem() {
+  const text = $("#recipe").value.trim();
+  if (text.length < 3) return 'Escreva a receita ou ideia com pelo menos 3 letras, por exemplo "Strogonoff de frango".';
+  const servings = Number($("#servings").value);
+  if (!Number.isInteger(servings) || servings < 1 || servings > 12) return "Porções: use um número inteiro entre 1 e 12.";
+  const protein = Number($("#protein").value);
+  if (!$("#protein").value || protein < 10 || protein > 100) return "Proteína por porção: use um valor entre 10 e 100 g.";
+  const calories = $("#calories").value;
+  if (calories && (Number(calories) < 150 || Number(calories) > 1500)) {
+    return "Calorias por porção: use um valor entre 150 e 1500 kcal, ou deixe em branco.";
+  }
+  return ingredientProblem();
+}
+
 function ingredientProblem() {
   let filled = 0;
   for (const row of document.querySelectorAll(".ing-row")) {
@@ -198,6 +236,12 @@ function renderRecipe(r) {
       el("ol", { class: "steps" }, r.steps.map(s =>
         el("li", {}, s.text, s.minutes ? el("span", { class: "minutes", text: ` (${s.minutes} min)` }) : null))),
 
+      r.context && r.context.length
+        ? el("details", { class: "context" },
+            el("summary", { text: `Contexto da TACO enviado ao modelo (ChromaDB, ${r.context.length} alimentos)` }),
+            el("ul", { class: "plain" }, r.context.map(c => el("li", { class: "hint", text: c }))))
+        : null,
+
       r.equipment_notes.length ? el("h3", { text: "Notas do equipamento" }) : null,
       r.equipment_notes.length ? el("ul", { class: "plain" }, r.equipment_notes.map(n => el("li", { text: n }))) : null,
 
@@ -239,7 +283,7 @@ let lastPayload = null;
 $("#form").addEventListener("submit", async (event) => {
   event.preventDefault();
   showError("");
-  const problem = ingredientProblem();
+  const problem = formProblem();
   if (problem) { showError(problem); return; }
   const submit = $("#submit");
   submit.disabled = true;
@@ -339,6 +383,7 @@ const METRIC_LABELS = {
   taco_coverage: "Alimentos na TACO",
   equipment_times: "Tempos do equipamento",
   structure: "Estrutura da receita",
+  grounding: "Motivos sustentados pela TACO (NLI)",
 };
 
 async function getJson(url, options) {
@@ -352,7 +397,8 @@ function timingsText(t) {
   const cache = t.cache_hits ? ", resposta do cache" : "";
   const skipped = t.correction_skipped ? ", correção pulada por tempo" : "";
   return `Tempo de resposta: ${(t.total_ms / 1000).toFixed(2)} s. Modelo: ${(t.llm_ms / 1000).toFixed(2)} s ` +
-    `em ${t.llm_calls} chamada(s)${cache}${skipped}. TACO: ${Math.round(t.taco_ms)} ms.`;
+    `em ${t.llm_calls} chamada(s)${cache}${skipped}. TACO: ${Math.round(t.taco_ms)} ms. ` +
+    `Guarda de domínio: ${Math.round(t.guard_ms || 0)} ms. ChromaDB: ${Math.round(t.knowledge_ms || 0)} ms.`;
 }
 
 async function renderConversation(id) {
@@ -368,10 +414,12 @@ async function renderConversation(id) {
   }
 
   const input = el("input", { type: "text", id: "instruction", maxlength: "500",
-    placeholder: "Ex.: mais proteína, menos calorias, sem cebola" });
+    placeholder: "Ex.: sem cebola, troque o frango por peixe, sem lactose, mais cremoso" });
   const button = el("button", { type: "submit", text: "Ajustar" });
   const form = el("form", { class: "refine", novalidate: "" },
     el("label", { for: "instruction", text: "Peça um ajuste nesta receita" }),
+    el("p", { class: "hint", text: "Para trocar, tirar ou incluir ingredientes e mudar o preparo. A meta continua a mesma: " +
+      "para mudar a proteína ou as calorias, altere os números lá em cima e clique em Adaptar receita." }),
     el("div", { class: "refine-row" }, input, button));
   form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -393,7 +441,7 @@ async function renderConversation(id) {
             el("th", { text: METRIC_LABELS[m.name] || m.name }),
             el("td", { text: m.detail }),
             el("td", { class: "num " + (m.passed ? "ok" : "bad"), text: m.passed ? "passou" : "falhou" }))))),
-        el("p", { class: "hint", text: "As notas são calculadas pelo código, sem IA. O histórico mostra os pedidos até esta receita." }),
+        el("p", { class: "hint", text: "As notas são calculadas pelo código. Só a sustentação usa um modelo NLI local, sem o Gemini. O histórico mostra os pedidos até esta receita." }),
       ),
     ),
   );

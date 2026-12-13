@@ -4,13 +4,14 @@
 
 | Item | Result |
 |---|---|
-| Tests | **197 passed, 0 failed** (about 6 s) |
-| Line coverage of `app/` | **100%** (951 statements, 0 missed) |
+| Tests | **254 passed, 0 failed** (about 17 s) |
+| Line coverage of `app/` | **100%** (1288 statements, 0 missed) |
 | Integration tests | **17**, using the real TACO data (597 foods) |
 | User acceptance scenarios | **11 tests** for UA-01 to UA-10, see [`acceptance-tests.md`](acceptance-tests.md) |
-| Needs network or API key | No. Everything external is mocked or faked |
+| Needs network, API key or model download | No. Gemini is faked; ChromaDB runs for real with a simple word vector in place of BERT; the NLI and BERTScore models are faked |
 | Live smoke run (real server + HTTP) | 6 requests, all returned the expected status. Recorded before the conversation and evaluation endpoints were added |
 | Offline evaluation suite | 6 cases with the mock, see [`evaluation.md`](evaluation.md) |
+| Case suite (guard, ChromaDB, BERTScore, NLI) | 26 cases with the mock and the real local models: 24/26 correct decisions, see [`evaluation.md`](evaluation.md) |
 
 Coverage measures which lines ran, not whether the assertions are good enough. It is a floor, not proof of correctness.
 
@@ -22,6 +23,7 @@ Coverage measures which lines ran, not whether the assertions are good enough. I
 .\.venv\Scripts\python.exe -m pytest tests/test_acceptance.py -v
 .\.venv\Scripts\python.exe -m pytest --cov=app --cov-report=term-missing
 .\.venv\Scripts\python.exe scripts\run_eval.py --out docs\evidence\eval-report.txt
+.\.venv\Scripts\python.exe scripts\run_rag_eval.py --out docs\evidence\rag-eval-report.txt
 .\.venv\Scripts\python.exe scripts\measure_latency.py --passes 2
 ```
 
@@ -29,11 +31,12 @@ Coverage measures which lines ran, not whether the assertions are good enough. I
 
 | File | What it shows |
 |---|---|
-| [`evidence/pytest-output.txt`](evidence/pytest-output.txt) | Verbose run of all 197 tests, each marked PASSED |
+| [`evidence/pytest-output.txt`](evidence/pytest-output.txt) | Verbose run of all 254 tests, each marked PASSED |
 | [`evidence/integration-output.txt`](evidence/integration-output.txt) | Only the 17 integration tests |
 | [`evidence/acceptance-output.txt`](evidence/acceptance-output.txt) | Only the 11 acceptance tests |
 | [`evidence/coverage.txt`](evidence/coverage.txt) | Coverage per file, 100% total |
 | [`evidence/eval-report.txt`](evidence/eval-report.txt) | Report of the offline evaluation suite with the mock |
+| [`evidence/rag-eval-report.txt`](evidence/rag-eval-report.txt) | Case suite with the real guard, ChromaDB, BERTScore and NLI, and the mock as text model |
 | [`evidence/latency-report.txt`](evidence/latency-report.txt) | Latency per stage, cache and correction budget, see [`performance.md`](performance.md) |
 | [`evidence/smoke-run.txt`](evidence/smoke-run.txt) | `curl` calls against a running `uvicorn` server, with real responses |
 
@@ -44,14 +47,17 @@ Coverage measures which lines ran, not whether the assertions are good enough. I
 | `tests/test_nutrition.py` | 12 | Unit | Text normalisation, TACO value parsing (`Tr`, `NA`, `*`), fuzzy search, macro maths, unmatched items |
 | `tests/test_equipment.py` | 4 | Unit | Equipment catalog, notes, prompt text with time ranges |
 | `tests/test_llm.py` | 2 | Unit | Prompt contents, mock AI substitution |
-| `tests/test_api.py` | 16 | API | Endpoints through `TestClient` with a small fixed food table: values, 422, 404, WAV file, Swagger, theme, page with conversation and evaluation |
+| `tests/test_api.py` | 18 | API | Endpoints through `TestClient` with a small fixed food table: values, 422, 404, WAV file, Swagger, theme, page with conversation and evaluation |
 | `tests/test_resilience.py` | 7 | Component | Gemini client with a fake SDK (retry on 503, fallback model, non-retryable errors) and the engine's correction loop |
 | `tests/test_integration.py` | 17 | **Integration** | Real TACO data and several layers at once, see below |
 | `tests/test_evaluation.py` | 17 | Unit | Manual ranges, equipment issues (time, temperature, safety temperature), each quality metric and its score |
-| `tests/test_conversation.py` | 26 | API and component | Refine, history, bounded context (last 4 requests), prompt with conversation, scope check, correction for equipment issues, evaluation endpoint |
+| `tests/test_conversation.py` | 26 | API and component | Refine, history, bounded context (last 4 requests), prompt with conversation, ingredient check, correction for equipment issues, evaluation endpoint |
 | `tests/test_eval_suite.py` | 12 | Integration | The 6 evaluation cases on the real TACO table, determinism, error rows, report text |
 | `tests/test_ingredient_check.py` | 13 | API and component | `POST /foods/check` (found, up to 2 suggestions, nothing to suggest), adapt refusing unknown ingredients, the chosen suggestion working, foods the model adds that are not in TACO, retry feedback |
 | `tests/test_typos.py` | 24 | Unit and API | Matching rules: typo tolerance in suggestions only, preparation words ignored ("alho picado"), cooking state kept (a fried food is not a grilled one), egg yolk only when asked, non-food words match nothing |
+| `tests/test_knowledge.py` | 16 | Component | TACO in a real ChromaDB (word vector instead of BERT): nearest food, distances, lazy loading, base rebuilt when the model or a food changes, TACO category repair, model warm-up at startup |
+| `tests/test_guard.py` | 23 | Component and API | Layer 1 and layer 2 of the domain guard, cache of the model's answers, refusal with the layer in the 422 body, refine checks the new request, ChromaDB context in the prompt, prompt sections (domain, ethics), NLI grounding (supported, contradicted, skipped), Gemini domain question with a fake SDK |
+| `tests/test_rag_eval.py` | 16 | Component and integration | Case suite: answer, refusal by layer, model error, BERTScore only for answered cases, report text, the case file (mix of categories, `no_answer` cases are exactly those with a food outside TACO), wiring from `.env` |
 | `tests/test_acceptance.py` | 11 | **Acceptance** | UA-01 to UA-10 as a user would do them, see [`acceptance-tests.md`](acceptance-tests.md) |
 | `tests/test_latency.py` | 21 | Component | Timings in the response, `Server-Timing` header, answer cache (hits, copies, size, off), correction budget, audio generated once, Gemini timeouts, latency report |
 | `tests/test_demo_snippets.py` | 15 | Guard | Every code snippet of the presentation demo still matches its source file at the stated line |

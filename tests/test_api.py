@@ -97,3 +97,28 @@ def test_pagina_e_arquivos_estaticos_sempre_conferem_se_mudaram(client):
     for path in ("/", "/static/css/theme.css", "/static/demo/demo.js"):
         assert client.get(path).headers["cache-control"] == "no-cache"
     assert "cache-control" not in client.get("/health").headers
+
+
+def test_pagina_confere_todos_os_campos_e_guarda_o_formulario(client):
+    html = client.get("/").text
+    assert "function formProblem()" in html and "pelo menos 3 letras" in html
+    assert "sessionStorage" in html and "restoreDraft()" in html
+    assert "altere os números lá em cima" in html
+
+
+def test_numero_escrito_pelo_modelo_no_passo_e_removido(engine, adapt_payload, monkeypatch):
+    from app.schemas.recipe import AdaptRequest
+
+    original = engine.llm.generate_recipe
+
+    def numbered(ctx):
+        draft = original(ctx)
+        prefixes = ["1. ", "2) ", "Passo 3: ", ""]
+        for step, prefix in zip(draft.steps, prefixes):
+            step.text = prefix + step.text
+        return draft
+
+    monkeypatch.setattr(engine.llm, "generate_recipe", numbered)
+    recipe = engine.adapt(AdaptRequest(**adapt_payload))
+    assert [s.text[0].isdigit() or s.text.lower().startswith("passo") for s in recipe.steps] == [False] * 4
+    assert "Passo 1 de 4. Refogue" in engine.narration_script(recipe)

@@ -181,3 +181,6 @@ td.bad { color: var(--danger); }
   border: 0; background: none; accent-color: var(--blue);
 }
 .resolve-opt input[type=radio]:focus { outline-offset: 2px; }
+
+.context { margin-top: 12px; }
+.context summary { cursor: pointer; font-weight: 700; }

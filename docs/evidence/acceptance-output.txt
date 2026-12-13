@@ -2,7 +2,6 @@ $ python -m pytest tests/test_acceptance.py -v
 
 ============================= test session starts =============================
 platform win32 -- Python 3.13.5, pytest-9.2.0, pluggy-1.7.0 -- H:\Jala University\Materias\Deep Learning\Capstone\ChefIA\.venv\Scripts\python.exe
-cachedir: .pytest_cache
 rootdir: H:\Jala University\Materias\Deep Learning\Capstone\ChefIA
 configfile: pyproject.toml
 plugins: anyio-4.16.0, cov-7.1.0
@@ -20,4 +19,10 @@ tests/test_acceptance.py::test_ua09_a_missing_recipe_says_so PASSED      [ 81%]
 tests/test_acceptance.py::test_ua10_cooking_times_stay_inside_the_manual_ranges[_stroganoff] PASSED [ 90%]
 tests/test_acceptance.py::test_ua10_cooking_times_stay_inside_the_manual_ranges[_chicken_airfryer] PASSED [100%]
 
-============================= 11 passed in 0.66s ==============================
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\telemetry\_api.py:10
+  H:\Jala University\Materias\Deep Learning\Capstone\ChefIA\.venv\Lib\site-packages\fastapi\telemetry\_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 11 passed, 1 warning in 0.65s ========================
