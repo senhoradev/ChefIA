@@ -31,6 +31,7 @@ The interface is plain HTML and JavaScript (`app/static/index.html`), served by 
 |---|---|
 | `POST /recipes/adapt` | Adapt a recipe to the goal and equipment. Returns the recipe, nutrition, goal check and warnings |
 | `GET /recipes/{id}` | Fetch a generated recipe |
+| `POST /foods/check` | Check ingredients against TACO: the food found, or up to 2 suggestions when it does not exist (small typos like "tomat" are forgiven in the suggestions only) |
 | `POST /recipes/{id}/audio` | Generate the step-by-step as a WAV file |
 | `POST /recipes/{id}/refine` | Continue the conversation: adjust a recipe with a new request (`{"instruction": "more protein"}`) |
 | `GET /recipes/{id}/history` | The chain of recipes and requests that led to this one |
@@ -80,8 +81,8 @@ flowchart TD
     A["POST /recipes/adapt<br/>or /recipes/{id}/refine"] --> B{"Valid?<br/>Pydantic"}
     B -->|no| X["422: nothing else runs"]
     B -->|yes| C["Match ingredients and<br/>calculate base macros (TACO)"]
-    C --> K{"Any food found?"}
-    K -->|no| Y["422: not about food"]
+    C --> K{"Every ingredient<br/>in TACO?"}
+    K -->|no| Y["422: pick a TACO suggestion<br/>or discard the ingredient"]
     K -->|yes| D["Build prompt: goal, macros, equipment ranges<br/>(+ recent conversation on refine)"]
     D --> E["LLM writes the recipe<br/>Mock or Gemini"]
     E --> F["Recalculate macros (TACO)<br/>check goal and equipment ranges"]
@@ -96,7 +97,7 @@ More detail (layers, responsibilities, design decisions): [`docs/architecture.md
 ## How data is handled
 
 1. **Validate** with Pydantic (limits on goal, servings and ingredients). Invalid input returns 422 before any AI call.
-2. **Match** each ingredient name to a TACO food with fuzzy text matching (minimum score 0.6). Items below the threshold are reported as unmatched and left out of the totals. If **no** ingredient is a known food, the request is refused with 422 (scope check) and the AI is never called.
+2. **Match** each ingredient name to a TACO food with fuzzy text matching (minimum score 0.6). **Every ingredient must exist in TACO.** If one does not, the request is refused with 422 and the AI is never called. The web page checks first (`POST /foods/check`) and offers up to 2 TACO suggestions or the option to discard the ingredient. A food the AI adds on its own that is not in TACO is removed from the recipe, with a warning.
 3. **Calculate** macros: `grams / 100 x value per 100 g`, summed and divided by servings.
 4. **Ask the AI** for an adapted recipe, giving it the goal, the calculated macros, the equipment ranges and, when adjusting a recipe, the current recipe and the last 4 requests.
 5. **Recalculate** the macros of the AI's ingredient list and **check the goal and the equipment ranges** (cooking time, oven temperature). If either is missed, the AI gets one correction request with the real numbers. Problems that remain become warnings.
@@ -125,7 +126,7 @@ Every Gemini call has a timeout (60 s). Each recipe reports the time of each sta
 .\.venv\Scripts\python.exe -m pytest --cov=app --cov-report=term-missing
 ```
 
-157 tests pass in about 6 s with 100% line coverage of `app/`. They include 17 integration tests that run the real TACO data through HTTP, the engine and the AI clients and 11 user acceptance scenarios. No test needs the network or an API key. Details and results: [`docs/testing.md`](docs/testing.md).
+197 tests pass in about 6 s with 100% line coverage of `app/`. They include 17 integration tests that run the real TACO data through HTTP, the engine and the AI clients and 11 user acceptance scenarios. No test needs the network or an API key. Details and results: [`docs/testing.md`](docs/testing.md).
 
 ## Project layout
 
@@ -151,7 +152,7 @@ The home page has a **"API por dentro"** button that opens an animated walkthrou
 - Gemini can be slow. Every call now has a timeout, and the time of each stage is measured, but real Gemini latency has not been measured here. The mock is the default.
 - Fuzzy matching sometimes picks the wrong food (for example "tomato purée" for "tomato"). Better matching and a user confirmation step are planned.
 - Cooking time and temperature checks use the overall range of each manual, not one range per food, so a wrong time for a specific food can still pass.
-- The scope check only refuses requests with no known food. A request that mixes food and other topics is handled by the system instruction, which is not a guarantee.
+- Ingredients are checked against TACO, but the free text (the recipe description and the adjustment requests) is only handled by the system instruction, which is not a guarantee.
 - The evaluation suite was run with the mock only. The Gemini run is ready, but the API key in `.env` was refused, so there are no Gemini numbers yet (see `docs/evaluation.md`).
 - Recipes and conversations are kept in memory only. Next: a database, logging, authentication and rate limits.
 - Nutrition values are estimates. This is not medical advice.

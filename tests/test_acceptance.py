@@ -83,14 +83,19 @@ def test_ua05_a_request_that_is_not_about_food_is_refused(real_client):
     assert res.status_code == 422 and "TACO" in res.json()["detail"]
 
 
-def test_ua06_an_unknown_ingredient_is_flagged_and_never_invented(real_client):
+def test_ua06_an_unknown_ingredient_is_refused_with_suggestions_or_can_be_discarded(real_client):
     payload = _stroganoff()
-    payload["ingredients"].append({"name": "molho secreto da casa", "grams": 50})
-    recipe = real_client.post("/recipes/adapt", json=payload).json()
-    assert "molho secreto da casa" in recipe["nutrition"]["unmatched"]
-    assert any("molho secreto da casa" in w for w in recipe["warnings"])
-    item = next(i for i in recipe["nutrition"]["items"] if i["name"] == "molho secreto da casa")
-    assert item["macros"] is None
+    payload["ingredients"].append({"name": "frango recheado", "grams": 50})
+
+    refused = real_client.post("/recipes/adapt", json=payload)
+    assert refused.status_code == 422 and refused.json()["unmatched"] == ["frango recheado"]
+
+    check = real_client.post("/foods/check", json={"ingredients": payload["ingredients"]}).json()
+    unknown = next(i for i in check["items"] if not i["found"])
+    assert unknown["name"] == "frango recheado" and 1 <= len(unknown["suggestions"]) <= 2
+
+    payload["ingredients"].remove({"name": "frango recheado", "grams": 50})  # discarded
+    assert real_client.post("/recipes/adapt", json=payload).status_code == 200
 
 
 def test_ua07_asking_for_more_protein_continues_the_conversation(real_client):

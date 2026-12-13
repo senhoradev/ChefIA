@@ -1,4 +1,4 @@
-from app.schemas.recipe import AdaptRequest, DraftStep, Equipment, Macros, RecipeDraft
+from app.schemas.recipe import AdaptRequest, DraftStep, Equipment, IngredientNutrition, Macros, RecipeDraft
 from app.services.evaluation import equipment_issues, evaluate_recipe
 from app.services.recipe_engine import build_warnings, evaluate_goal
 
@@ -108,18 +108,10 @@ def test_missed_protein_goal_fails_the_metric_with_a_proportional_score(engine):
 
 
 def test_unmatched_ingredients_lower_the_taco_coverage(engine):
-    request = AdaptRequest(
-        recipe_text="Frango simples",
-        equipment="pressure_cooker",
-        servings=2,
-        goal={"protein_g_per_serving": 40},
-        ingredients=[
-            {"name": "peito de frango cru", "grams": 400},
-            {"name": "molho secreto", "grams": 50},
-        ],
-    )
-    recipe = engine.adapt(request)
-    coverage = _metric(evaluate_recipe(recipe, engine.equipment), "taco_coverage")
+    recipe = engine.adapt(_request())
+    extra = IngredientNutrition(name="molho secreto", grams=50)
+    nutrition = recipe.nutrition.model_copy(update={"items": [*recipe.nutrition.items, extra]})
+    coverage = _metric(evaluate_recipe(recipe.model_copy(update={"nutrition": nutrition}), engine.equipment), "taco_coverage")
     assert coverage.score == 0.5 and not coverage.passed
 
 
@@ -158,3 +150,10 @@ def test_scores_stay_between_zero_and_one(engine):
     report = evaluate_recipe(recipe, engine.equipment)
     assert all(0 <= m.score <= 1 for m in report.metrics)
     assert 0 <= report.overall_score <= 1 and not report.passed
+
+
+def test_unmatched_names_still_produce_a_warning_if_they_reach_the_response():
+    macros = Macros(calories_kcal=300, protein_g=40, fat_g=5, carbs_g=10, fiber_g=1)
+    check = evaluate_goal(macros, _request().goal)
+    warnings = build_warnings(["molho secreto"], check)
+    assert warnings and "Sem correspondência na TACO: molho secreto" in warnings[0]

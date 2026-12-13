@@ -27,7 +27,7 @@ def test_busca_prefere_estado_citado(foods):
 
 def test_match_exige_correspondencia_minima(foods):
     assert foods.match("peito de frango cru").id == 1
-    assert foods.match("creme de leite") is None
+    assert foods.match("molho secreto") is None
 
 
 def test_calculo_de_macros_por_gramas_e_porcao(foods):
@@ -41,7 +41,7 @@ def test_calculo_de_macros_por_gramas_e_porcao(foods):
 
 
 def test_itens_sem_correspondencia_ficam_fora_dos_totais(foods):
-    report = foods.calculate([("peito de frango cru", 100), ("creme de leite", 100)], servings=1)
-    assert report.unmatched == ["creme de leite"]
+    report = foods.calculate([("peito de frango cru", 100), ("molho secreto", 100)], servings=1)
+    assert report.unmatched == ["molho secreto"]
     assert report.total.protein_g == 20
     assert report.items[1].macros is None

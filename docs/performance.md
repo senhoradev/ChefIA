@@ -27,15 +27,15 @@ From [`evidence/latency-report.txt`](evidence/latency-report.txt), 6 cases, serv
 
 | Scenario | p50 | p95 | Model calls | Cache hits | Corrections skipped |
 |---|---|---|---|---|---|
-| A. Mock, first pass | 8.8 ms | 17.3 ms | 9 | 0 | 0 |
-| A. Mock, second pass (same requests) | 8.9 ms | 18.3 ms | 0 | 9 | 0 |
-| B. Simulated 800 ms model, first pass | 808 ms | 1618 ms | 9 | 0 | 0 |
-| B. Simulated 800 ms model, second pass | 12 ms | 18 ms | 0 | 9 | 0 |
-| C. Simulated 800 ms model, budget 0.5 s, no cache | 809 ms | 811 ms | 6 | 0 | 3 |
+| A. Mock, first pass | 7.7 ms | 15 ms | 9 | 0 | 0 |
+| A. Mock, second pass (same requests) | 8 ms | 17.4 ms | 0 | 9 | 0 |
+| B. Simulated 800 ms model, first pass | 809 ms | 1621 ms | 9 | 0 | 0 |
+| B. Simulated 800 ms model, second pass | 8 ms | 18 ms | 0 | 9 | 0 |
+| C. Simulated 800 ms model, budget 0.5 s, no cache | 809 ms | 814 ms | 6 | 0 | 3 |
 
 How to read it:
 
-- **A:** with the mock, the request is dominated by the TACO search (about 12 ms). This is the floor of the code path.
+- **A:** with the mock, the request is dominated by the TACO search (about 10 ms). This is the floor of the code path.
 - **B:** 3 of the 6 cases miss the goal, so they need 2 model calls and take twice as long (p95 = 1.6 s). On the second pass every answer comes from the cache.
 - **C:** with a tight budget, those 3 cases skip the correction. p95 drops from 1.6 s to 0.8 s, and the 3 recipes carry a warning.
 

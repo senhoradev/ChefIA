@@ -91,11 +91,12 @@ def test_full_flow_adapt_get_audio(real_client, real_engine, adapt_payload):
     assert real_client.get(f"/recipes/{recipe_id}").json()["audio_url"] == audio.json()["audio_url"]
 
 
-def test_unknown_ingredient_is_reported_not_invented(real_client, adapt_payload):
+def test_unknown_ingredient_is_refused_not_invented(real_client, adapt_payload):
     adapt_payload["ingredients"].append({"name": "xyzzy plasma", "grams": 50})
-    body = real_client.post("/recipes/adapt", json=adapt_payload).json()
-    assert "xyzzy plasma" in body["nutrition"]["unmatched"]
-    assert any("Sem correspondência" in w for w in body["warnings"])
+    res = real_client.post("/recipes/adapt", json=adapt_payload)
+    assert res.status_code == 422
+    body = res.json()
+    assert "xyzzy plasma" in body["detail"] and body["unmatched"] == ["xyzzy plasma"]
 
 
 # ---------- Goal correction loop over HTTP ----------

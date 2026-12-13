@@ -171,3 +171,13 @@ audio { width: 100%; margin-top: 14px; }
 .refine-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 td.ok { color: var(--green-dark); }
 td.bad { color: var(--danger); }
+
+/* conferência dos ingredientes na TACO */
+.resolve-item { border-top: 1px solid var(--line-soft); padding: 12px 0; }
+.resolve-q { margin: 0 0 4px; font-weight: 700; }
+.resolve-opt { display: flex; align-items: center; gap: 10px; font-weight: 400; margin: 6px 0; cursor: pointer; }
+.resolve-opt input[type=radio] {
+  width: 18px; height: 18px; margin: 0; padding: 0; flex: none;
+  border: 0; background: none; accent-color: var(--blue);
+}
+.resolve-opt input[type=radio]:focus { outline-offset: 2px; }

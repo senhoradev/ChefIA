@@ -47,12 +47,16 @@ async def server_timing(request: Request, call_next):
     start = time.perf_counter()
     response = await call_next(request)
     response.headers["Server-Timing"] = f"app;dur={(time.perf_counter() - start) * 1000:.1f}"
+    if request.url.path == "/" or request.url.path.startswith("/static/"):
+        # "no-cache" não impede o cache: obriga o navegador a perguntar se o arquivo mudou antes de usá-lo.
+        # Sem isso, uma página nova pode aparecer com o CSS ou o JS da versão anterior.
+        response.headers["Cache-Control"] = "no-cache"
     return response
 
 
 @app.exception_handler(OutOfScope)
 def out_of_scope_handler(_: Request, exc: OutOfScope) -> JSONResponse:
-    return JSONResponse(status_code=422, content={"detail": str(exc)})
+    return JSONResponse(status_code=422, content={"detail": str(exc), "unmatched": exc.unmatched})
 
 
 @app.get("/", include_in_schema=False)

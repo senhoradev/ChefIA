@@ -94,7 +94,7 @@
 
   const CODE = {
     payload: {
-      file: "app/static/index.html", fn: "payload()", start: 108, hl: [[3, 9]],
+      file: "app/static/index.html", fn: "payload()", start: 109, hl: [[3, 9]],
       text: `function payload() {
   const calories = $("#calories").value;
   return {
@@ -107,7 +107,7 @@
     },`,
     },
     fetch: {
-      file: "app/static/index.html", fn: "submit → fetch()", start: 229, hl: [[1, 1], [4, 4]],
+      file: "app/static/index.html", fn: "submit → fetch()", start: 256, hl: [[1, 1], [4, 4]],
       text: `    const res = await fetch("/recipes/adapt", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -159,17 +159,24 @@ def get_engine() -> RecipeEngine:
     )`,
     },
     search: {
-      file: "app/services/nutrition.py", fn: "FoodTable.search() / match()", start: 103, hl: [[8, 8], [11, 12], [18, 19]],
+      file: "app/services/nutrition.py", fn: "FoodTable.search() / match()", start: 151, hl: [[10, 10], [18, 19], [25, 26]],
       text: `    def search(self, query: str, limit: int = 5) -> list[tuple[Food, float]]:
-        q = tokens(query)
+        q = [tok for tok in tokens(query) if tok not in _PREPARATION]
         if not q:
             return []
         q_set, q_text = set(q), " ".join(q)
+        weight = {tok: STATE_WEIGHT if tok in _STATE else 1.0 for tok in q_set}
+        total = sum(weight.values())
         scored = []
         for food in self._foods:
-            coverage = len(q_set & set(food.tokens)) / len(q_set)
+            coverage = sum(weight[tok] for tok in q_set & set(food.tokens)) / total
             if coverage == 0:
                 continue
+            if _PARTS & set(food.tokens) and not q_set & _PARTS:
+                coverage *= UNASKED_PART_FACTOR
+            food_states = _STATE & set(food.tokens)
+            if q_set & _STATE and food_states and not q_set & food_states:
+                coverage *= WRONG_STATE_FACTOR
             ratio = SequenceMatcher(None, q_text, " ".join(food.tokens)).ratio()
             scored.append((food, round(0.7 * coverage + 0.3 * ratio, 3)))
         scored.sort(key=lambda pair: (-pair[1], len(pair[0].name)))
@@ -182,7 +189,7 @@ def get_engine() -> RecipeEngine:
         return None`,
     },
     macros: {
-      file: "app/services/nutrition.py", fn: "FoodTable.calculate()", start: 129, hl: [[7, 13]],
+      file: "app/services/nutrition.py", fn: "FoodTable.calculate()", start: 184, hl: [[7, 13]],
       text: `        for name, grams in items:
             food = self.match(name)
             if food is None:
@@ -257,7 +264,7 @@ Referências do equipamento:
                     time.sleep(2 ** attempt)`,
     },
     check: {
-      file: "app/services/recipe_engine.py", fn: "RecipeEngine._attempt() / _generate()", start: 217, hl: [[5, 6], [11, 15]],
+      file: "app/services/recipe_engine.py", fn: "RecipeEngine._attempt() / _generate()", start: 229, hl: [[5, 6], [11, 15]],
       text: `    def _attempt(self, ctx: RecipeContext, req: AdaptRequest, stats: _Stats):
         draft = self._call_llm(ctx, stats)
         if not draft.ingredients or not draft.steps:
@@ -283,7 +290,7 @@ Referências do equipamento:
         return best`,
     },
     response: {
-      file: "app/services/recipe_engine.py", fn: "RecipeEngine.adapt()", start: 210, hl: [[1, 6]],
+      file: "app/services/recipe_engine.py", fn: "RecipeEngine.adapt()", start: 222, hl: [[1, 6]],
       text: `            warnings=build_warnings(nutrition.unmatched, check, nutrition.per_serving, req.goal, issues) + notes,
             disclaimer=DISCLAIMER,
             generated_by=self.llm.name,
@@ -292,13 +299,13 @@ Referências do equipamento:
         return recipe`,
     },
     screen: {
-      file: "app/static/index.html", fn: "submit → renderRecipe()", start: 234, hl: [[3, 3]],
+      file: "app/static/index.html", fn: "submit → renderRecipe()", start: 261, hl: [[3, 3]],
       text: `    const data = await res.json();
     if (!res.ok) throw new Error(formatApiError(data, res.status));
     renderRecipe(data);`,
     },
     audio: {
-      file: "app/services/recipe_engine.py", fn: "RecipeEngine.generate_audio()", start: 316, hl: [[3, 6]],
+      file: "app/services/recipe_engine.py", fn: "RecipeEngine.generate_audio()", start: 368, hl: [[3, 6]],
       text: `    def generate_audio(self, recipe_id: str) -> AudioResponse:
         recipe = self.get(recipe_id)
         script = self.narration_script(recipe)
@@ -736,7 +743,7 @@ Referências do equipamento:
   function buildPayload() {
     let p;
     try { p = typeof payload === "function" ? payload() : null; } catch { p = null; }
-    p = p || JSON.parse(JSON.stringify(FALLBACK_PAYLOAD));
+    if (!p || !p.ingredients.length) p = JSON.parse(JSON.stringify(FALLBACK_PAYLOAD)); // sem ingredientes na tela: usa o exemplo
     if (els.fail.checked) p.goal.protein_g_per_serving = 500; // provoca o erro 422 de propósito
     return p;
   }

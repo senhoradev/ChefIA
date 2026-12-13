@@ -1,6 +1,6 @@
 def test_health(client):
     body = client.get("/health").json()
-    assert body["status"] == "ok" and body["llm_provider"] == "mock" and body["foods_loaded"] == 4
+    assert body["status"] == "ok" and body["llm_provider"] == "mock" and body["foods_loaded"] == 5
 
 
 def test_busca_de_alimentos(client):
@@ -85,3 +85,15 @@ def test_pagina_tem_conversa_historico_e_avaliacao(client):
     html = client.get("/").text
     assert 'id="conversation"' in html
     assert all(path in html for path in ("/refine", "/history", "/evaluation"))
+
+
+def test_pagina_valida_ingredientes_antes_de_enviar(client):
+    html = client.get("/").text
+    assert "function ingredientProblem()" in html and "ingredientProblem();" in html
+    assert ".filter(i => i.name && i.grams > 0)" in html
+
+
+def test_pagina_e_arquivos_estaticos_sempre_conferem_se_mudaram(client):
+    for path in ("/", "/static/css/theme.css", "/static/demo/demo.js"):
+        assert client.get(path).headers["cache-control"] == "no-cache"
+    assert "cache-control" not in client.get("/health").headers

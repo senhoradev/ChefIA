@@ -11,7 +11,7 @@ collecting ... collected 17 items
 tests/test_integration.py::test_real_taco_table_loads_all_foods PASSED   [  5%]
 tests/test_integration.py::test_adapt_numbers_match_the_taco_csv PASSED  [ 11%]
 tests/test_integration.py::test_full_flow_adapt_get_audio PASSED         [ 17%]
-tests/test_integration.py::test_unknown_ingredient_is_reported_not_invented PASSED [ 23%]
+tests/test_integration.py::test_unknown_ingredient_is_refused_not_invented PASSED [ 23%]
 tests/test_integration.py::test_goal_correction_loop_over_http PASSED    [ 29%]
 tests/test_integration.py::test_failed_correction_keeps_the_first_attempt PASSED [ 35%]
 tests/test_integration.py::test_airfryer_flow_uses_airfryer_profile PASSED [ 41%]
@@ -26,4 +26,4 @@ tests/test_integration.py::test_gemini_providers_are_selected_when_configured PA
 tests/test_integration.py::test_gemini_tts_wraps_raw_pcm_into_a_valid_wav PASSED [ 94%]
 tests/test_integration.py::test_gemini_tts_errors_are_wrapped PASSED     [100%]
 
-============================= 17 passed in 1.18s ==============================
+============================= 17 passed in 1.43s ==============================

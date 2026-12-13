@@ -1,20 +1,20 @@
 ChefIA evaluation report
 provider: mock
 cases: 6 | evaluated: 6 | errors: 0
-pass rate: 33% | mean score: 0.95 | mean protein error: 4.3%
-time per request: mean 0.01 s | max 0.01 s | model calls: 9
+pass rate: 50% | mean score: 0.97 | mean protein error: 4.1%
+time per request: mean 0.02 s | max 0.03 s | model calls: 9
 
 pass rate per metric
-  calorie_goal     25%
+  calorie_goal     40%
   equipment_times  100%
   protein_goal     83%
   structure        100%
-  taco_coverage    83%
+  taco_coverage    100%
 
 case                                equipment        protein     kcal    score  time s  result  failed
-stroganoff-pressure-cooker          pressure_cooker  44.9/45     348.1   0.97   0.01    fail    calorie_goal
+stroganoff-pressure-cooker          pressure_cooker  44.9/45     348.1   0.97   0.02    fail    calorie_goal
 chicken-airfryer-no-calorie-goal    airfryer         43.2/40     331.5   1.00   0.01    pass    -
 high-protein-airfryer               airfryer         64/60       480.5   0.99   0.01    pass    -
-chicken-rice-pressure-cooker        pressure_cooker  34.4/35     360.5   0.96   0.01    fail    calorie_goal
-unknown-ingredient-reported         pressure_cooker  41.6/40     298     0.88   0.01    fail    taco_coverage
-beans-pressure-cooker               pressure_cooker  28.4/30     272.8   0.91   0.01    fail    protein_goal, calorie_goal
+chicken-rice-pressure-cooker        pressure_cooker  34.4/35     360.5   0.96   0.03    fail    calorie_goal
+eggs-airfryer                       airfryer         41/40       471.2   0.99   0.01    pass    -
+beans-pressure-cooker               pressure_cooker  28.4/30     272.8   0.91   0.03    fail    protein_goal, calorie_goal

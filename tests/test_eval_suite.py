@@ -23,10 +23,15 @@ def test_cases_file_is_valid_and_has_unique_ids():
         AdaptRequest.model_validate(case["request"])
 
 
-def test_cases_cover_both_equipments_and_an_unknown_ingredient():
+def test_cases_cover_both_equipments():
     cases = load_cases(CASES_FILE)
     assert {c["request"]["equipment"] for c in cases} == {"airfryer", "pressure_cooker"}
-    assert any(c["id"].startswith("unknown") for c in cases)
+
+
+def test_every_ingredient_of_every_case_exists_in_taco(real_engine):
+    for case in load_cases(CASES_FILE):
+        names = [i["name"] for i in case["request"]["ingredients"]]
+        assert all(real_engine.foods.match(n) for n in names), case["id"]
 
 
 def test_suite_runs_every_case_on_the_real_taco_table(real_engine):
@@ -67,12 +72,6 @@ def test_the_report_names_the_model_when_there_is_one(real_engine):
     real_engine.llm._model = "gemini-teste"
     text = format_report(run_suite(real_engine, load_cases(CASES_FILE)[:1]))
     assert "provider: mock (gemini-teste)" in text
-
-
-def test_the_unknown_ingredient_case_loses_taco_coverage(real_engine):
-    summary = run_suite(real_engine, load_cases(CASES_FILE))
-    row = next(r for r in summary["rows"] if r["id"] == "unknown-ingredient-reported")
-    assert row["metrics"]["taco_coverage"] is False and row["passed"] is False
 
 
 def test_model_failures_and_out_of_scope_cases_become_error_rows(real_engine):

@@ -11,8 +11,26 @@ from pathlib import Path
 
 from app.schemas.recipe import IngredientNutrition, Macros, NutritionReport
 
-_STOPWORDS = {"de", "da", "do", "das", "dos", "e", "com", "a", "o"}
+_STOPWORDS = {"de", "da", "do", "das", "dos", "e", "com", "a", "o", "em"}
+# Como se corta ou prepara não muda qual alimento é: "alho picado" é "alho".
+_PREPARATION = {
+    "picado", "picada", "ralado", "ralada", "fatiado", "fatiada", "cortado", "cortada",
+    "cubo", "cubos", "rodela", "rodelas", "tiras", "amassado", "amassada", "triturado",
+    "triturada", "fresco", "fresca", "pequeno", "pequena", "grande", "medio", "media",
+}
+# O estado (cru, cozido...) ajuda a escolher a linha certa da TACO, mas pesa menos que o nome.
+_STATE_ALIAS = {
+    "crua": "cru", "cozida": "cozido", "assada": "assado", "grelhada": "grelhado", "frita": "frito",
+}
+_STATE = {"cru", "cozido", "assado", "grelhado", "frito"}
+STATE_WEIGHT = 0.5
+# Partes do alimento: "ovo cozido" é o ovo inteiro, a menos que o texto peça a gema ou a clara.
+_PARTS = {"gema", "clara"}
+UNASKED_PART_FACTOR = 0.8
+WRONG_STATE_FACTOR = 0.6  # "frango frito" não pode virar "frango grelhado": as calorias mudam
 MATCH_THRESHOLD = 0.6
+TYPO_MIN_LENGTH = 5  # palavras curtas não são corrigidas
+TYPO_LONG_WORD = 8  # a partir daqui, aceita até 2 letras de diferença
 
 
 def normalize(text: str) -> str:
@@ -28,8 +46,20 @@ def tokens(text: str) -> list[str]:
             continue
         if len(tok) > 3 and tok.endswith("s"):
             tok = tok[:-1]
-        result.append(tok)
+        result.append(_STATE_ALIAS.get(tok, tok))
     return result
+
+
+def _edit_distance(a: str, b: str) -> int:
+    """Número de trocas, inserções, remoções ou letras vizinhas invertidas para chegar de `a` a `b`."""
+    rows = [[max(i, j) if 0 in (i, j) else 0 for j in range(len(b) + 1)] for i in range(len(a) + 1)]
+    for i in range(1, len(a) + 1):
+        for j in range(1, len(b) + 1):
+            cost = a[i - 1] != b[j - 1]
+            rows[i][j] = min(rows[i - 1][j] + 1, rows[i][j - 1] + 1, rows[i - 1][j - 1] + cost)
+            if i > 1 and j > 1 and a[i - 1] == b[j - 2] and a[i - 2] == b[j - 1]:
+                rows[i][j] = min(rows[i][j], rows[i - 2][j - 2] + 1)
+    return rows[-1][-1]
 
 
 def _to_float(value: str | float | None) -> float:
@@ -77,6 +107,7 @@ class FoodTable:
         self._foods = [
             Food(**{**f.__dict__, "tokens": tuple(tokens(f.name))}) for f in foods
         ]
+        self._vocabulary = sorted({tok for f in self._foods for tok in f.tokens})
 
     def __len__(self) -> int:
         return len(self._foods)
@@ -100,16 +131,40 @@ class FoodTable:
                 )
         return cls(foods)
 
+    def _fix_typos(self, words: list[str]) -> list[str]:
+        """Troca uma palavra que não existe na TACO pela vizinha de 1 letra (2 nas longas): "tomat" vira "tomate"."""
+        fixed = []
+        for word in words:
+            if len(word) >= TYPO_MIN_LENGTH and word not in self._vocabulary:
+                limit = 2 if len(word) >= TYPO_LONG_WORD else 1
+                near = [(_edit_distance(word, v), v) for v in self._vocabulary if abs(len(v) - len(word)) <= limit]
+                near = [pair for pair in near if pair[0] <= limit]
+                if near:
+                    word = min(near)[1]
+            fixed.append(word)
+        return fixed
+
+    def suggest(self, query: str, limit: int = 5) -> list[tuple[Food, float]]:
+        """Como `search`, mas perdoa erro de digitação. Só serve para sugerir: quem confirma é o usuário."""
+        return self.search(" ".join(self._fix_typos(tokens(query))), limit)
+
     def search(self, query: str, limit: int = 5) -> list[tuple[Food, float]]:
-        q = tokens(query)
+        q = [tok for tok in tokens(query) if tok not in _PREPARATION]
         if not q:
             return []
         q_set, q_text = set(q), " ".join(q)
+        weight = {tok: STATE_WEIGHT if tok in _STATE else 1.0 for tok in q_set}
+        total = sum(weight.values())
         scored = []
         for food in self._foods:
-            coverage = len(q_set & set(food.tokens)) / len(q_set)
+            coverage = sum(weight[tok] for tok in q_set & set(food.tokens)) / total
             if coverage == 0:
                 continue
+            if _PARTS & set(food.tokens) and not q_set & _PARTS:
+                coverage *= UNASKED_PART_FACTOR
+            food_states = _STATE & set(food.tokens)
+            if q_set & _STATE and food_states and not q_set & food_states:
+                coverage *= WRONG_STATE_FACTOR
             ratio = SequenceMatcher(None, q_text, " ".join(food.tokens)).ratio()
             scored.append((food, round(0.7 * coverage + 0.3 * ratio, 3)))
         scored.sort(key=lambda pair: (-pair[1], len(pair[0].name)))

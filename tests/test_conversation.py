@@ -213,10 +213,12 @@ def test_request_with_no_known_food_is_out_of_scope(client, engine):
     assert engine.llm.seen == []  # o modelo nem foi chamado
 
 
-def test_one_unknown_ingredient_among_foods_is_only_a_warning(client, adapt_payload):
+def test_one_unknown_ingredient_among_foods_blocks_the_request(client, engine, adapt_payload):
+    engine.llm = recorder = _Recorder()
     adapt_payload["ingredients"].append({"name": "notebook", "grams": 100})
-    recipe = _adapt(client, adapt_payload)
-    assert "notebook" in recipe["nutrition"]["unmatched"]
+    res = client.post("/recipes/adapt", json=adapt_payload)
+    assert res.status_code == 422 and res.json()["unmatched"] == ["notebook"]
+    assert recorder.seen == []
 
 
 # ---------- equipment alignment ----------

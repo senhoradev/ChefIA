@@ -4,8 +4,8 @@
 
 | Item | Result |
 |---|---|
-| Tests | **157 passed, 0 failed** (about 6 s) |
-| Line coverage of `app/` | **100%** (859 statements, 0 missed) |
+| Tests | **197 passed, 0 failed** (about 6 s) |
+| Line coverage of `app/` | **100%** (951 statements, 0 missed) |
 | Integration tests | **17**, using the real TACO data (597 foods) |
 | User acceptance scenarios | **11 tests** for UA-01 to UA-10, see [`acceptance-tests.md`](acceptance-tests.md) |
 | Needs network or API key | No. Everything external is mocked or faked |
@@ -29,7 +29,7 @@ Coverage measures which lines ran, not whether the assertions are good enough. I
 
 | File | What it shows |
 |---|---|
-| [`evidence/pytest-output.txt`](evidence/pytest-output.txt) | Verbose run of all 157 tests, each marked PASSED |
+| [`evidence/pytest-output.txt`](evidence/pytest-output.txt) | Verbose run of all 197 tests, each marked PASSED |
 | [`evidence/integration-output.txt`](evidence/integration-output.txt) | Only the 17 integration tests |
 | [`evidence/acceptance-output.txt`](evidence/acceptance-output.txt) | Only the 11 acceptance tests |
 | [`evidence/coverage.txt`](evidence/coverage.txt) | Coverage per file, 100% total |
@@ -44,12 +44,14 @@ Coverage measures which lines ran, not whether the assertions are good enough. I
 | `tests/test_nutrition.py` | 12 | Unit | Text normalisation, TACO value parsing (`Tr`, `NA`, `*`), fuzzy search, macro maths, unmatched items |
 | `tests/test_equipment.py` | 4 | Unit | Equipment catalog, notes, prompt text with time ranges |
 | `tests/test_llm.py` | 2 | Unit | Prompt contents, mock AI substitution |
-| `tests/test_api.py` | 14 | API | Endpoints through `TestClient` with a small fixed food table: values, 422, 404, WAV file, Swagger, theme, page with conversation and evaluation |
+| `tests/test_api.py` | 16 | API | Endpoints through `TestClient` with a small fixed food table: values, 422, 404, WAV file, Swagger, theme, page with conversation and evaluation |
 | `tests/test_resilience.py` | 7 | Component | Gemini client with a fake SDK (retry on 503, fallback model, non-retryable errors) and the engine's correction loop |
 | `tests/test_integration.py` | 17 | **Integration** | Real TACO data and several layers at once, see below |
-| `tests/test_evaluation.py` | 16 | Unit | Manual ranges, equipment issues (time, temperature, safety temperature), each quality metric and its score |
+| `tests/test_evaluation.py` | 17 | Unit | Manual ranges, equipment issues (time, temperature, safety temperature), each quality metric and its score |
 | `tests/test_conversation.py` | 26 | API and component | Refine, history, bounded context (last 4 requests), prompt with conversation, scope check, correction for equipment issues, evaluation endpoint |
 | `tests/test_eval_suite.py` | 12 | Integration | The 6 evaluation cases on the real TACO table, determinism, error rows, report text |
+| `tests/test_ingredient_check.py` | 13 | API and component | `POST /foods/check` (found, up to 2 suggestions, nothing to suggest), adapt refusing unknown ingredients, the chosen suggestion working, foods the model adds that are not in TACO, retry feedback |
+| `tests/test_typos.py` | 24 | Unit and API | Matching rules: typo tolerance in suggestions only, preparation words ignored ("alho picado"), cooking state kept (a fried food is not a grilled one), egg yolk only when asked, non-food words match nothing |
 | `tests/test_acceptance.py` | 11 | **Acceptance** | UA-01 to UA-10 as a user would do them, see [`acceptance-tests.md`](acceptance-tests.md) |
 | `tests/test_latency.py` | 21 | Component | Timings in the response, `Server-Timing` header, answer cache (hits, copies, size, off), correction budget, audio generated once, Gemini timeouts, latency report |
 | `tests/test_demo_snippets.py` | 15 | Guard | Every code snippet of the presentation demo still matches its source file at the stated line |
@@ -64,7 +66,7 @@ These tests use the real `taco.csv` and the real equipment profiles, and go thro
 | `test_real_taco_table_loads_all_foods` | The CSV loads all 597 foods (BOM handled) |
 | `test_adapt_numbers_match_the_taco_csv` | Every protein number in the response can be recomputed independently from the CSV rows |
 | `test_full_flow_adapt_get_audio` | `adapt`, then `GET`, then `audio` over HTTP. The WAV is 24 kHz mono and the URL is stored on the recipe |
-| `test_unknown_ingredient_is_reported_not_invented` | An unknown ingredient goes to `unmatched` with a warning and is left out of the totals |
+| `test_unknown_ingredient_is_refused_not_invented` | An unknown ingredient makes the request fail with 422 and the ingredient is named |
 | `test_airfryer_flow_uses_airfryer_profile` | The airfryer profile reaches the response (label and 190 °C steps) |
 
 ### Goal check and correction loop

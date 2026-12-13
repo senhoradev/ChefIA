@@ -40,8 +40,8 @@ flowchart TD
     A["POST /recipes/adapt<br/>or /recipes/{id}/refine"] --> B{"Valid?<br/>Pydantic"}
     B -->|no| X["422: nothing else runs"]
     B -->|yes| C["Match ingredients and<br/>calculate base macros (TACO)"]
-    C --> K{"Any food found?"}
-    K -->|no| Y["422: not about food"]
+    C --> K{"Every ingredient<br/>in TACO?"}
+    K -->|no| Y["422: pick a TACO suggestion<br/>or discard the ingredient"]
     K -->|yes| D["Build prompt: goal, macros, equipment ranges<br/>(+ recent conversation on refine)"]
     D --> E["LLM writes the recipe<br/>Mock or Gemini"]
     E --> F["Recalculate macros (TACO)<br/>check goal and equipment ranges"]
@@ -53,10 +53,10 @@ flowchart TD
 
 1. **Validate** the body (protein 10-100 g, calories 150-1500, 1-12 servings, 1-30 ingredients). Bad data returns 422 and nothing else runs.
 2. **Match** each ingredient to a TACO food (text similarity, minimum score 0.6) and **calculate** the base macros: `grams / 100 x value per 100 g`.
-3. **Scope check:** if no ingredient is a known food, refuse with 422. The model is never called.
+3. **Ingredient check:** every ingredient must be in TACO. If one is not, refuse with 422 and the model is never called. The web page calls `POST /foods/check` first and lets the user choose one of up to 2 TACO suggestions or discard the ingredient.
 4. **Build the prompt** with the goal, the base macros and the equipment ranges. For `refine`, it also carries the current recipe and the last 4 requests of the conversation.
 5. The **LLM** returns a `RecipeDraft` JSON: final ingredients, substitutions, steps.
-6. **Recalculate** the macros of the final ingredient list with TACO and **check the goal** (protein within 5%, calories within 10%) and the **equipment ranges** (main cooking time, oven temperature).
+6. **Remove** any food the model added that is not in TACO (with a warning). **Recalculate** the macros of the final ingredient list with TACO and **check the goal** (protein within 5%, calories within 10%) and the **equipment ranges** (main cooking time, oven temperature).
 7. If either check fails, **ask the LLM once more** with the real numbers and the problems as feedback. Keep the attempt with fewer equipment problems and the closest protein.
 8. Store the recipe in memory, linked to its parent when it is an adjustment, and return it with the nutrition table, warnings and a legal disclaimer.
 
@@ -89,6 +89,6 @@ flowchart TD
 
 - Fuzzy matching sometimes picks the wrong food (for example "tomato purée" for "tomato").
 - Cooking time and temperature are checked against the overall range of each manual, not one range per food.
-- The scope check only refuses requests with no known food. Mixed requests rely on the system instruction.
+- Ingredients are checked against TACO, but the free text (recipe description, adjustment requests) relies on the system instruction.
 - Recipes and conversations live in memory only (lost on restart). A database is the next step, with logging and authentication.
 - Gemini calls can be slow. There is a timeout, a cache and a budget for the correction, but no streaming yet. See [`performance.md`](performance.md).

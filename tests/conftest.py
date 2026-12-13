@@ -21,6 +21,7 @@ def foods() -> FoodTable:
             Food(2, "Frango, peito, sem pele, grelhado", "Carnes", 160, 30, 3, 0, 0),
             Food(3, "Iogurte, natural, desnatado", "Leite", 40, 4, 0, 6, 0),
             Food(4, "Cebola, crua", "Hortaliças", 40, 2, 0, 9, 2),
+            Food(5, "Creme de Leite", "Leite", 221, 1.5, 22.5, 4.5, 0),
         ]
     )
 

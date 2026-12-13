@@ -19,7 +19,7 @@ Result: 11 passed. Proof: [`evidence/acceptance-output.txt`](evidence/acceptance
 | UA-03 (UC3) | I ask to listen to the steps | I get a WAV file (24 kHz, mono) and the recipe keeps the audio link | `test_ua03_...` |
 | UA-04 | I type an impossible goal, such as 500 g of protein | I get a 422 error that names the field, and no recipe is made | `test_ua04_...` |
 | UA-05 | I send a request that is not about food (no ingredient exists in TACO) | I get a 422 error that says no food was found, and the AI is not called | `test_ua05_...` |
-| UA-06 | I add an ingredient that is not in TACO | It is listed as not found, with a warning, and gets no invented numbers | `test_ua06_...` |
+| UA-06 | I add an ingredient that is not in TACO | The request is refused (422) and the ingredient is named. `/foods/check` offers up to 2 TACO suggestions, and discarding the ingredient lets the recipe go on | `test_ua06_...` |
 | UA-07 | I ask for "more protein" after a recipe | A new recipe has more protein, and the history shows both steps in order | `test_ua07_...` |
 | UA-08 | I open the quality evaluation of a recipe | I see an overall score and one result per metric | `test_ua08_...` |
 | UA-09 | I ask for a recipe that does not exist | I get 404 with "Receita não encontrada." | `test_ua09_...` |
@@ -36,7 +36,7 @@ Start the API and the interface as in the README, then check:
 | M-03 | In "Conversa e avaliação", type "mais proteína" and click "Ajustar" | A new recipe appears with more protein, and the history lists 2 steps |
 | M-04 | Look at "Avaliação de qualidade" | An overall score and one line per metric, each with passou or falhou |
 | M-05 | Click "Ouvir passo a passo" | An audio player appears and plays the steps |
-| M-06 | Replace the ingredients with things that are not food and adapt | An error message appears, and no recipe is shown |
+| M-06 | Replace one ingredient with "notebook" and another with "frango recheado", then adapt | A "Conferir ingredientes" window opens. "frango recheado" offers up to 2 TACO suggestions plus "Descartar". "notebook" offers only "Descartar". "Continuar" stays disabled until each item is chosen, then the recipe is made |
 | M-07 | Type a protein goal of 500 g and adapt | An error message names the field |
 | M-08 | Open `/docs` | Swagger lists every endpoint, including refine, history and evaluation |
 

@@ -12,8 +12,10 @@ from app.schemas.recipe import (
     ConversationHistory,
     ConversationTurn,
     EvaluationReport,
+    FoodSuggestion,
     Goal,
     GoalCheck,
+    IngredientCheck,
     IngredientIn,
     Macros,
     RecipeDraft,
@@ -24,7 +26,7 @@ from app.schemas.recipe import (
 from app.services.equipment import EquipmentCatalog
 from app.services.evaluation import equipment_issues, evaluate_recipe
 from app.services.llm import LLMClient, LLMError, RecipeContext, build_prompt
-from app.services.nutrition import FoodTable
+from app.services.nutrition import MATCH_THRESHOLD, FoodTable
 from app.services.tts import TTSClient
 
 DISCLAIMER = (
@@ -35,6 +37,8 @@ DISCLAIMER = (
 PROTEIN_TOLERANCE = 0.95
 CALORIES_TOLERANCE = 0.10
 MAX_CONTEXT_TURNS = 4  # pedidos recentes que entram no prompt de um ajuste
+SUGGESTIONS = 2  # alimentos da TACO oferecidos no lugar de um ingrediente desconhecido
+SUGGESTION_MIN_SCORE = 0.45  # abaixo disso a sugestão não tem relação com o que foi digitado
 
 
 class RecipeNotFound(KeyError):
@@ -42,7 +46,11 @@ class RecipeNotFound(KeyError):
 
 
 class OutOfScope(ValueError):
-    """O pedido não parece ser sobre culinária: nenhum ingrediente existe na tabela de alimentos."""
+    """Há ingrediente que não existe na tabela de alimentos: o pedido não segue."""
+
+    def __init__(self, message: str, unmatched: list[str] | None = None):
+        super().__init__(message)
+        self.unmatched = unmatched or []
 
 
 @dataclass
@@ -155,11 +163,9 @@ class RecipeEngine:
         started = perf_counter()
         stats = _Stats()
         base = self._calculate(req.ingredients, req.servings, stats)
-        if all(item.macros is None for item in base.items):
-            raise OutOfScope(
-                "Nenhum ingrediente foi encontrado na tabela TACO. O ChefIA só adapta receitas "
-                "feitas com alimentos: confira os nomes dos ingredientes."
-            )
+        unknown = [item.name for item in base.items if item.macros is None]
+        if unknown:  # nada é inventado: cada ingrediente precisa existir na TACO
+            raise OutOfScope(self._unknown_message(unknown, len(base.items)), unknown)
         ctx = RecipeContext(
             request=req,
             base_nutrition=base,
@@ -169,15 +175,21 @@ class RecipeEngine:
             instructions=self._recent_instructions(parent, instruction) if instruction else [],
         )
         draft, nutrition, check = self._generate(ctx, req, stats)
+        dropped = list(nutrition.unmatched)
+        if dropped:  # o modelo incluiu alimento que não está na TACO: ele sai da receita
+            draft.ingredients = [i for i in draft.ingredients if i.name not in dropped]
+            nutrition = nutrition.model_copy(
+                update={"items": [i for i in nutrition.items if i.macros is not None], "unmatched": []}
+            )
+            if not draft.ingredients:
+                raise LLMError("O modelo só usou alimentos que não estão na TACO.")
         issues = equipment_issues(draft.steps, req.equipment, self.equipment)
-        notes = (
-            [
+        notes = [f"Removido da receita: {name} não está na tabela TACO." for name in dropped]
+        if stats.correction_skipped:
+            notes.append(
                 f"A correção automática não foi pedida: o modelo levou {stats.llm_ms / 1000:.1f} s "
                 f"e o limite é {self.correction_budget_s:g} s."
-            ]
-            if stats.correction_skipped
-            else []
-        )
+            )
         recipe_id = uuid.uuid4().hex[:10]
         self._requests[recipe_id] = req
         timings = Timings(
@@ -276,7 +288,8 @@ class RecipeEngine:
         return equipment_issues(attempt[0].steps, req.equipment, self.equipment)
 
     def _rank(self, attempt, req: AdaptRequest) -> tuple[int, float]:
-        return len(self._issues(attempt, req)), abs(attempt[2].protein_delta_g)
+        problems = len(self._issues(attempt, req)) + len(attempt[1].unmatched)
+        return problems, abs(attempt[2].protein_delta_g)
 
     def _feedback(self, attempt, req: AdaptRequest) -> str | None:
         goal = goal_feedback(attempt[1].per_serving, req.goal, attempt[2])
@@ -286,7 +299,46 @@ class RecipeEngine:
             if issues
             else None
         )
-        return " ".join(part for part in (goal, equipment) if part) or None
+        unknown = attempt[1].unmatched
+        foods = (
+            "A tentativa anterior usou alimentos que não estão na TACO: " + ", ".join(unknown)
+            + ". Use apenas alimentos comuns."
+            if unknown
+            else None
+        )
+        return " ".join(part for part in (goal, equipment, foods) if part) or None
+
+    @staticmethod
+    def _unknown_message(names: list[str], total: int) -> str:
+        if len(names) == total:
+            return (
+                "Nenhum ingrediente foi encontrado na tabela TACO. O ChefIA só adapta receitas "
+                "feitas com alimentos: confira os nomes dos ingredientes."
+            )
+        return (
+            "Ingredientes que não estão na tabela TACO: " + ", ".join(names)
+            + ". Troque cada um por um alimento da TACO ou remova da lista "
+            "(POST /foods/check mostra sugestões)."
+        )
+
+    def check_ingredients(self, ingredients: list[IngredientIn]) -> list[IngredientCheck]:
+        """Para cada ingrediente: o alimento da TACO achado, ou até 2 sugestões quando não existe."""
+        checks = []
+        for ing in ingredients:
+            results = [
+                FoodSuggestion(id=f.id, name=f.name, score=score)
+                for f, score in self.foods.search(ing.name, limit=SUGGESTIONS + 1)
+            ]
+            if results and results[0].score >= MATCH_THRESHOLD:
+                checks.append(IngredientCheck(name=ing.name, grams=ing.grams, found=True, food=results[0]))
+            else:
+                typo_aware = [
+                    FoodSuggestion(id=f.id, name=f.name, score=score)
+                    for f, score in self.foods.suggest(ing.name, limit=SUGGESTIONS + 1)
+                ]
+                near = [x for x in typo_aware if x.score >= SUGGESTION_MIN_SCORE][:SUGGESTIONS]
+                checks.append(IngredientCheck(name=ing.name, grams=ing.grams, found=False, suggestions=near))
+        return checks
 
     def get(self, recipe_id: str) -> RecipeResponse:
         try:

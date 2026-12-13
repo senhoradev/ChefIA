@@ -18,7 +18,7 @@ Manual ranges used by `equipment_times`: air fryer 10 to 28 min and 180 to 190 Â
 
 ## Offline evaluation suite
 
-`scripts/run_eval.py` runs the 6 cases of `app/data/eval_cases.json` (both equipments, with and without a calorie goal, one unknown ingredient) through the real engine and TACO table, then prints pass rates.
+`scripts/run_eval.py` runs the 6 cases of `app/data/eval_cases.json` (both equipments, with and without a calorie goal) through the real engine and TACO table, then prints pass rates.
 
 ```powershell
 $env:PYTHONUTF8 = "1"
@@ -37,12 +37,12 @@ From [`evidence/eval-report.txt`](evidence/eval-report.txt):
 | chicken-airfryer-no-calorie-goal | air fryer | 43.2 / 40 | 1.00 | pass | none |
 | high-protein-airfryer | air fryer | 64 / 60 | 0.99 | pass | none |
 | chicken-rice-pressure-cooker | pressure cooker | 34.4 / 35 | 0.96 | fail | calorie_goal |
-| unknown-ingredient-reported | pressure cooker | 41.6 / 40 | 0.88 | fail | taco_coverage |
+| eggs-airfryer | air fryer | 41 / 40 | 0.99 | pass | none |
 | beans-pressure-cooker | pressure cooker | 28.4 / 30 | 0.91 | fail | protein_goal, calorie_goal |
 
-Overall: pass rate 33%, mean score 0.95, mean protein error 4.3%.
+Overall: pass rate 50%, mean score 0.97, mean protein error 4.1%.
 
-How to read it: the mock is a stand-in. It copies the ingredients and changes at most one item, so it does not try to reach the calorie goal, and it ignores the correction text. The failures show that the metrics detect a missed goal and an unknown ingredient. They say nothing about Gemini. 
+How to read it: the mock is a stand-in. It copies the ingredients and changes at most one item, so it does not try to reach the calorie goal, and it ignores the correction text. The failures show that the metrics detect a missed goal. They say nothing about Gemini. 
 **Results with Gemini have not been measured yet.** See the next section.
 
 ### Running the suite with Gemini
@@ -64,10 +64,10 @@ It makes at most 12 model calls (6 cases, one correction each at most). Each req
 
 | | Mock | Gemini |
 |---|---|---|
-| Pass rate (every metric) | 33% | [X] |
-| Mean score | 0.95 | [X] |
-| Mean protein error | 4.3% | [X] |
-| Calorie goal pass rate | 25% | [X] |
+| Pass rate (every metric) | 50% | [X] |
+| Mean score | 0.97 | [X] |
+| Mean protein error | 4.1% | [X] |
+| Calorie goal pass rate | 40% | [X] |
 | Equipment times pass rate | 100% | [X] |
 | Mean time per request | about 0.01 s | [X] |
 
@@ -81,7 +81,7 @@ It makes at most 12 model calls (6 cases, one correction each at most). Each req
 | Structured output | `response_schema=RecipeDraft` for Gemini | The answer must be a recipe JSON. A broken or empty answer becomes an error, not data |
 | Equipment ranges in the prompt | `EquipmentCatalog.as_prompt_text` | The model sees the manual's times and temperatures |
 | Correction loop | `RecipeEngine._generate` | A missed goal or a time or temperature outside the manual triggers one more request, with the real numbers as feedback. The better attempt is kept |
-| Scope check | `OutOfScope` in `app/services/recipe_engine.py` | If no ingredient is a known food, the request is refused (422) before the model is called |
+| Ingredient check | `OutOfScope` in `app/services/recipe_engine.py`, `POST /foods/check` | Every ingredient must exist in TACO. If one does not, the request is refused (422) before the model is called, and the user picks a suggestion or discards it. A food the model adds that is not in TACO is removed with a warning |
 | Bounded conversation context | `MAX_CONTEXT_TURNS` | An adjustment sends the current recipe and the last 4 requests, not the whole history |
 
 The code decides whether a recipe is acceptable. The model only gets a second chance.
@@ -89,6 +89,6 @@ The code decides whether a recipe is acceptable. The model only gets a second ch
 ## Limits
 
 - Time and temperature are checked against the overall range of each manual, not one range per food. A wrong time for a specific food can still pass.
-- The scope check is deterministic but coarse. A request with real foods plus off-topic text is only handled by the system instruction, which is not a guarantee.
+- The ingredient check is deterministic, but the free text (recipe description, adjustment requests) is only handled by the system instruction, which is not a guarantee.
 - The 6 cases are a small sample. They detect regressions, not general quality.
 - Nothing here judges taste, clarity of the text or cooking technique.

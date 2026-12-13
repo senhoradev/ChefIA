@@ -54,6 +54,7 @@
     </div>
   </form>
 
+  <section id="resolve" hidden></section>
   <section id="result" hidden></section>
   <section id="conversation" hidden></section>
 </main>
@@ -120,8 +121,25 @@ function payload() {
         const [name, grams] = row.querySelectorAll("input");
         return { name: name.value.trim(), grams: Number(grams.value) };
       })
-      .filter(i => i.name || i.grams),
+      .filter(i => i.name && i.grams > 0),
   };
+}
+
+/* Linhas em branco são ignoradas. Linha pela metade ou fora dos limites vira um aviso aqui,
+   em vez de um pedido que o servidor recusaria com 422. */
+function ingredientProblem() {
+  let filled = 0;
+  for (const row of document.querySelectorAll(".ing-row")) {
+    const [name, grams] = row.querySelectorAll("input");
+    const n = name.value.trim();
+    const g = grams.value.trim();
+    if (!n && !g) continue;
+    if (!n || !g) return "Ingrediente incompleto: preencha o nome e as gramas, ou remova a linha.";
+    if (n.length < 2) return `Nome muito curto: "${n}". Use pelo menos 2 letras.`;
+    if (!(Number(g) > 0) || Number(g) > 5000) return `Gramas de "${n}" fora do limite: use um valor entre 1 e 5000.`;
+    filled += 1;
+  }
+  return filled ? "" : "Adicione pelo menos um ingrediente, com nome e gramas.";
 }
 
 /* barra de progresso: 10 blocos quadrados proporcionais à meta */
@@ -221,11 +239,20 @@ let lastPayload = null;
 $("#form").addEventListener("submit", async (event) => {
   event.preventDefault();
   showError("");
+  const problem = ingredientProblem();
+  if (problem) { showError(problem); return; }
   const submit = $("#submit");
   submit.disabled = true;
   submit.textContent = "Adaptando…";
   try {
     lastPayload = payload();
+    const checked = await getJson("/foods/check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ingredients: lastPayload.ingredients }),
+    });
+    if (!checked.all_found) { openResolver(checked.items); return; }
+    hideResolver();
     const res = await fetch("/recipes/adapt", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -241,6 +268,68 @@ $("#form").addEventListener("submit", async (event) => {
     submit.textContent = "Adaptar receita";
   }
 });
+
+/* ---------- ingredientes fora da TACO: escolher uma sugestão ou descartar ---------- */
+
+function filledRows() {
+  return [...document.querySelectorAll(".ing-row")].filter(row => {
+    const [name, grams] = row.querySelectorAll("input");
+    return name.value.trim() && Number(grams.value) > 0;
+  });
+}
+
+function hideResolver() {
+  $("#resolve").hidden = true;
+  $("#resolve").replaceChildren();
+}
+
+function openResolver(items) {
+  const rows = filledRows();
+  const groups = [];
+  items.forEach((item, i) => {
+    if (item.found) return;
+    const group = `fix-${i}`;
+    const options = item.suggestions.map(s => ({ value: s.name, text: s.name }));
+    options.push({ value: "", text: "Descartar este ingrediente" });
+    const only = options.length === 1;
+    groups.push({ row: rows[i], group });
+    groups[groups.length - 1].node = el("div", { class: "resolve-item" },
+      el("p", { class: "resolve-q", text: `"${item.name}" não está na tabela TACO.` }),
+      el("p", { class: "hint", text: item.suggestions.length ? "Escolha um alimento da TACO ou descarte:" : "Sem alimento parecido na TACO. Só dá para descartar:" }),
+      ...options.map((o, k) => el("label", { class: "resolve-opt" },
+        el("input", { type: "radio", name: group, value: o.value, ...(only && k === 0 ? { checked: "" } : {}) }),
+        el("span", { text: o.text }))),
+    );
+  });
+
+  const go = el("button", { type: "button", id: "resolve-go", text: "Continuar" });
+  const back = el("button", { type: "button", class: "quiet", text: "Voltar e editar" });
+  const sync = () => { go.disabled = groups.some(g => !$(`input[name="${g.group}"]:checked`)); };
+  sync();
+
+  const box = $("#resolve");
+  box.replaceChildren(el("div", { class: "panel", role: "alertdialog", "aria-labelledby": "resolve-title" },
+    el("div", { class: "titlebar", id: "resolve-title", text: "Conferir ingredientes" }),
+    el("div", { class: "body" },
+      el("p", { text: "O ChefIA só usa alimentos da tabela TACO. Resolva os itens abaixo para continuar." }),
+      ...groups.map(g => g.node),
+      el("div", { class: "actions" }, go, back),
+    ),
+  ));
+  box.hidden = false;
+  box.addEventListener("change", sync);
+  box.scrollIntoView({ block: "nearest" });
+
+  back.addEventListener("click", hideResolver);
+  go.addEventListener("click", () => {
+    groups.forEach(g => {
+      const choice = $(`input[name="${g.group}"]:checked`).value;
+      if (choice) $("input", g.row).value = choice; else g.row.remove();
+    });
+    hideResolver();
+    $("#form").requestSubmit();
+  });
+}
 
 /* ---------- conversa: ajuste, histórico, avaliação e tempos ---------- */
 

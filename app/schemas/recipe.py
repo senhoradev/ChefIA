@@ -199,6 +199,32 @@ class EquipmentOut(BaseModel):
     guidelines: list[CookingGuideline]
 
 
+# ---------- Conferência dos ingredientes na TACO ----------
+
+
+class FoodSuggestion(BaseModel):
+    id: int
+    name: str
+    score: float
+
+
+class IngredientCheck(BaseModel):
+    name: str
+    grams: float
+    found: bool
+    food: FoodSuggestion | None = None
+    suggestions: list[FoodSuggestion] = []
+
+
+class IngredientsCheckRequest(BaseModel):
+    ingredients: list[IngredientIn] = Field(min_length=1, max_length=30)
+
+
+class IngredientsCheckResponse(BaseModel):
+    all_found: bool
+    items: list[IngredientCheck]
+
+
 # ---------- Conversa ----------
 
 

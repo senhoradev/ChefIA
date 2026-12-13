@@ -1,8 +1,8 @@
 $ python -m pytest --cov=app --cov-report=term-missing -q
 
-........................................................................ [ 45%]
-........................................................................ [ 91%]
-.............                                                            [100%]
+........................................................................ [ 36%]
+........................................................................ [ 73%]
+.....................................................                    [100%]
 =============================== tests coverage ================================
 _______________ coverage: platform win32, python 3.13.5-final-0 _______________
 
@@ -11,23 +11,23 @@ Name                             Stmts   Miss  Cover   Missing
 app\__init__.py                      0      0   100%
 app\api\__init__.py                  0      0   100%
 app\api\routes\__init__.py           0      0   100%
-app\api\routes\catalog.py           11      0   100%
+app\api\routes\catalog.py           15      0   100%
 app\api\routes\conversation.py      27      0   100%
 app\api\routes\recipes.py           27      0   100%
 app\config.py                       22      0   100%
 app\dependencies.py                 21      0   100%
-app\main.py                         36      0   100%
+app\main.py                         38      0   100%
 app\schemas\__init__.py              0      0   100%
-app\schemas\recipe.py              133      0   100%
+app\schemas\recipe.py              148      0   100%
 app\services\__init__.py             0      0   100%
 app\services\equipment.py           32      0   100%
 app\services\eval_suite.py          38      0   100%
 app\services\evaluation.py          51      0   100%
 app\services\latency_bench.py       38      0   100%
 app\services\llm.py                 96      0   100%
-app\services\nutrition.py           88      0   100%
-app\services\recipe_engine.py      194      0   100%
+app\services\nutrition.py          127      0   100%
+app\services\recipe_engine.py      226      0   100%
 app\services\tts.py                 45      0   100%
 --------------------------------------------------------------
-TOTAL                              859      0   100%
-157 passed in 4.87s
+TOTAL                              951      0   100%
+197 passed in 8.09s
