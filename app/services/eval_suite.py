@@ -43,6 +43,8 @@ def run_suite(engine: RecipeEngine, cases: list[dict]) -> dict:
                 "score": report.overall_score,
                 "passed": report.passed,
                 "metrics": {m.name: m.passed for m in report.metrics},
+                "seconds": round(recipe.timings.total_ms / 1000, 2),
+                "llm_calls": recipe.timings.llm_calls,
             }
         )
 
@@ -50,6 +52,7 @@ def run_suite(engine: RecipeEngine, cases: list[dict]) -> dict:
     names = sorted({name for r in done for name in r["metrics"]})
     return {
         "provider": engine.llm.name,
+        "model": getattr(engine.llm, "_model", None),
         "cases": len(rows),
         "evaluated": len(done),
         "errors": len(rows) - len(done),
@@ -63,6 +66,9 @@ def run_suite(engine: RecipeEngine, cases: list[dict]) -> dict:
         "metric_pass_rate": {
             name: _rate([r["metrics"][name] for r in done if name in r["metrics"]]) for name in names
         },
+        "mean_seconds": round(mean(r["seconds"] for r in done), 2) if done else 0.0,
+        "max_seconds": max((r["seconds"] for r in done), default=0.0),
+        "llm_calls": sum(r["llm_calls"] for r in done),
         "rows": rows,
     }
 
@@ -70,15 +76,20 @@ def run_suite(engine: RecipeEngine, cases: list[dict]) -> dict:
 def format_report(summary: dict) -> str:
     lines = [
         "ChefIA evaluation report",
-        f"provider: {summary['provider']}",
+        f"provider: {summary['provider']}" + (f" ({summary['model']})" if summary["model"] else ""),
         f"cases: {summary['cases']} | evaluated: {summary['evaluated']} | errors: {summary['errors']}",
         f"pass rate: {summary['pass_rate']:.0%} | mean score: {summary['mean_score']:.2f} "
         f"| mean protein error: {summary['mean_protein_error_pct']}%",
+        f"time per request: mean {summary['mean_seconds']:g} s | max {summary['max_seconds']:g} s "
+        f"| model calls: {summary['llm_calls']}",
         "",
         "pass rate per metric",
     ]
     lines += [f"  {name:<16} {rate:.0%}" for name, rate in summary["metric_pass_rate"].items()]
-    lines += ["", f"{'case':<36}{'equipment':<17}{'protein':<12}{'kcal':<8}{'score':<7}result  failed"]
+    lines += [
+        "",
+        f"{'case':<36}{'equipment':<17}{'protein':<12}{'kcal':<8}{'score':<7}{'time s':<8}result  failed",
+    ]
     for row in summary["rows"]:
         if "error" in row:
             lines.append(f"{row['id']:<36}ERROR: {row['error']}")
@@ -87,6 +98,6 @@ def format_report(summary: dict) -> str:
         protein = f"{row['protein']:g}/{row['protein_goal']:g}"
         lines.append(
             f"{row['id']:<36}{row['equipment']:<17}{protein:<12}{row['calories']:<8g}"
-            f"{row['score']:<7.2f}{'pass' if row['passed'] else 'fail':<8}{failed}"
+            f"{row['score']:<7.2f}{row['seconds']:<8g}{'pass' if row['passed'] else 'fail':<8}{failed}"
         )
     return "\n".join(lines) + "\n"

@@ -41,9 +41,32 @@ def test_suite_runs_every_case_on_the_real_taco_table(real_engine):
     assert summary["mean_protein_error_pct"] >= 0
 
 
+def _quality(summary):
+    """Só o que mede qualidade: o tempo e as chamadas mudam com o cache e com a máquina."""
+    timing = {"seconds", "llm_calls"}
+    return [{k: v for k, v in row.items() if k not in timing} for row in summary["rows"]]
+
+
 def test_the_suite_is_deterministic_with_the_mock(real_engine):
     cases = load_cases(CASES_FILE)
-    assert run_suite(real_engine, cases) == run_suite(real_engine, cases)
+    first, second = run_suite(real_engine, cases), run_suite(real_engine, cases)
+    assert _quality(first) == _quality(second) and first["pass_rate"] == second["pass_rate"]
+
+
+def test_the_suite_reports_time_and_model_calls(real_engine):
+    summary = run_suite(real_engine, load_cases(CASES_FILE))
+    assert summary["model"] is None  # o mock não tem nome de modelo
+    assert summary["llm_calls"] >= summary["evaluated"]
+    assert 0 <= summary["mean_seconds"] <= summary["max_seconds"]
+    assert all(row["seconds"] >= 0 for row in summary["rows"])
+    text = format_report(summary)
+    assert "time per request: mean" in text and "time s" in text
+
+
+def test_the_report_names_the_model_when_there_is_one(real_engine):
+    real_engine.llm._model = "gemini-teste"
+    text = format_report(run_suite(real_engine, load_cases(CASES_FILE)[:1]))
+    assert "provider: mock (gemini-teste)" in text
 
 
 def test_the_unknown_ingredient_case_loses_taco_coverage(real_engine):

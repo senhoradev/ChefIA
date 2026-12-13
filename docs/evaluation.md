@@ -42,7 +42,34 @@ From [`evidence/eval-report.txt`](evidence/eval-report.txt):
 
 Overall: pass rate 33%, mean score 0.95, mean protein error 4.3%.
 
-How to read it: the mock is a stand-in. It copies the ingredients and changes at most one item, so it does not try to reach the calorie goal, and it ignores the correction text. The failures show that the metrics detect a missed goal and an unknown ingredient. They say nothing about Gemini. **Results with Gemini have not been measured** (the live model was slow and rate limited during development).
+How to read it: the mock is a stand-in. It copies the ingredients and changes at most one item, so it does not try to reach the calorie goal, and it ignores the correction text. The failures show that the metrics detect a missed goal and an unknown ingredient. They say nothing about Gemini. 
+**Results with Gemini have not been measured yet.** See the next section.
+
+### Running the suite with Gemini
+
+The suite is ready for Gemini. It was tried on 2026-12-05 and Google refused the key in `.env` with `400 API_KEY_INVALID`, so no Gemini numbers exist yet. To run it:
+
+1. Create a key in Google AI Studio and put it in `.env` as `GEMINI_API_KEY`.
+2. Run, in PowerShell:
+
+```powershell
+$env:PYTHONUTF8 = "1"
+$env:LLM_PROVIDER = "gemini"
+.\.venv\Scripts\python.exe scripts\run_eval.py --out docs\evidence\eval-report-gemini.txt
+```
+
+It makes at most 12 model calls (6 cases, one correction each at most). Each request has a 60 s timeout. The report also shows the time per request and the number of model calls.
+
+3. Fill in the comparison with the numbers from both reports:
+
+| | Mock | Gemini |
+|---|---|---|
+| Pass rate (every metric) | 33% | [X] |
+| Mean score | 0.95 | [X] |
+| Mean protein error | 4.3% | [X] |
+| Calorie goal pass rate | 25% | [X] |
+| Equipment times pass rate | 100% | [X] |
+| Mean time per request | about 0.01 s | [X] |
 
 ## Domain alignment
 

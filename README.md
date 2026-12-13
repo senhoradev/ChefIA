@@ -125,7 +125,7 @@ Every Gemini call has a timeout (60 s). Each recipe reports the time of each sta
 .\.venv\Scripts\python.exe -m pytest --cov=app --cov-report=term-missing
 ```
 
-155 tests pass in about 5 s with 100% line coverage of `app/`. They include 17 integration tests that run the real TACO data through HTTP, the engine and the AI clients and 11 user acceptance scenarios. No test needs the network or an API key. Details and results: [`docs/testing.md`](docs/testing.md).
+157 tests pass in about 6 s with 100% line coverage of `app/`. They include 17 integration tests that run the real TACO data through HTTP, the engine and the AI clients and 11 user acceptance scenarios. No test needs the network or an API key. Details and results: [`docs/testing.md`](docs/testing.md).
 
 ## Project layout
 
@@ -139,7 +139,7 @@ app/
   dependencies.py    chooses mock or Gemini from .env
 scripts/             run_eval.py (evaluation suite), measure_latency.py (latency report)
 tests/               unit, API, resilience, integration and acceptance tests
-docs/                architecture, evaluation, testing, acceptance tests, evidence
+docs/                architecture, evaluation, performance, testing, acceptance tests, evidence
 ```
 
 ## Presentation demo
@@ -152,6 +152,6 @@ The home page has a **"API por dentro"** button that opens an animated walkthrou
 - Fuzzy matching sometimes picks the wrong food (for example "tomato purée" for "tomato"). Better matching and a user confirmation step are planned.
 - Cooking time and temperature checks use the overall range of each manual, not one range per food, so a wrong time for a specific food can still pass.
 - The scope check only refuses requests with no known food. A request that mixes food and other topics is handled by the system instruction, which is not a guarantee.
-- The evaluation suite was run with the mock only. Results with Gemini have not been measured.
+- The evaluation suite was run with the mock only. The Gemini run is ready, but the API key in `.env` was refused, so there are no Gemini numbers yet (see `docs/evaluation.md`).
 - Recipes and conversations are kept in memory only. Next: a database, logging, authentication and rate limits.
 - Nutrition values are estimates. This is not medical advice.

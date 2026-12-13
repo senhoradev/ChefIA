@@ -4,7 +4,7 @@
 
 | Item | Result |
 |---|---|
-| Tests | **155 passed, 0 failed** (about 5 s) |
+| Tests | **157 passed, 0 failed** (about 6 s) |
 | Line coverage of `app/` | **100%** (859 statements, 0 missed) |
 | Integration tests | **17**, using the real TACO data (597 foods) |
 | User acceptance scenarios | **11 tests** for UA-01 to UA-10, see [`acceptance-tests.md`](acceptance-tests.md) |
@@ -29,7 +29,7 @@ Coverage measures which lines ran, not whether the assertions are good enough. I
 
 | File | What it shows |
 |---|---|
-| [`evidence/pytest-output.txt`](evidence/pytest-output.txt) | Verbose run of all 155 tests, each marked PASSED |
+| [`evidence/pytest-output.txt`](evidence/pytest-output.txt) | Verbose run of all 157 tests, each marked PASSED |
 | [`evidence/integration-output.txt`](evidence/integration-output.txt) | Only the 17 integration tests |
 | [`evidence/acceptance-output.txt`](evidence/acceptance-output.txt) | Only the 11 acceptance tests |
 | [`evidence/coverage.txt`](evidence/coverage.txt) | Coverage per file, 100% total |
@@ -49,7 +49,7 @@ Coverage measures which lines ran, not whether the assertions are good enough. I
 | `tests/test_integration.py` | 17 | **Integration** | Real TACO data and several layers at once, see below |
 | `tests/test_evaluation.py` | 16 | Unit | Manual ranges, equipment issues (time, temperature, safety temperature), each quality metric and its score |
 | `tests/test_conversation.py` | 26 | API and component | Refine, history, bounded context (last 4 requests), prompt with conversation, scope check, correction for equipment issues, evaluation endpoint |
-| `tests/test_eval_suite.py` | 10 | Integration | The 6 evaluation cases on the real TACO table, determinism, error rows, report text |
+| `tests/test_eval_suite.py` | 12 | Integration | The 6 evaluation cases on the real TACO table, determinism, error rows, report text |
 | `tests/test_acceptance.py` | 11 | **Acceptance** | UA-01 to UA-10 as a user would do them, see [`acceptance-tests.md`](acceptance-tests.md) |
 | `tests/test_latency.py` | 21 | Component | Timings in the response, `Server-Timing` header, answer cache (hits, copies, size, off), correction budget, audio generated once, Gemini timeouts, latency report |
 | `tests/test_demo_snippets.py` | 15 | Guard | Every code snippet of the presentation demo still matches its source file at the stated line |
