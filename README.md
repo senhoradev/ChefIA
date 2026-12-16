@@ -139,7 +139,7 @@ Every Gemini call has a timeout (60 s). The local models are loaded in the backg
 .\.venv\Scripts\python.exe -m pytest --cov=app --cov-report=term-missing
 ```
 
-254 tests pass in about 17 s with 100% line coverage of `app/`. They include 17 integration tests that run the real TACO data through HTTP, the engine and the AI clients and 11 user acceptance scenarios. ChromaDB runs for real in the tests, with a simple word vector in place of BERT. No test needs the network, an API key or a model download. Details and results: [`docs/testing.md`](docs/testing.md).
+256 tests pass in about 17 s with 100% line coverage of `app/`. They include 17 integration tests that run the real TACO data through HTTP, the engine and the AI clients and 11 user acceptance scenarios. ChromaDB runs for real in the tests, with a simple word vector in place of BERT. No test needs the network, an API key or a model download. Details and results: [`docs/testing.md`](docs/testing.md).
 
 ## Project layout
 

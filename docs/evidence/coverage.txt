@@ -2,8 +2,8 @@ $ python -m pytest --cov=app --cov-report=term-missing -q
 
 ........................................................................ [ 28%]
 ........................................................................ [ 56%]
-........................................................................ [ 85%]
-......................................                                   [100%]
+........................................................................ [ 84%]
+........................................                                 [100%]
 ============================== warnings summary ===============================
 .venv\Lib\site-packages\fastapi\telemetry\_api.py:10
   H:\Jala University\Materias\Deep Learning\Capstone\ChefIA\.venv\Lib\site-packages\fastapi\telemetry\_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
@@ -33,12 +33,12 @@ app\services\evaluation.py          71      0   100%
 app\services\guard.py               45      0   100%
 app\services\knowledge.py           78      0   100%
 app\services\latency_bench.py       38      0   100%
-app\services\llm.py                115      0   100%
+app\services\llm.py                117      0   100%
 app\services\nli.py                 27      0   100%
 app\services\nutrition.py          133      0   100%
 app\services\rag_eval.py            77      0   100%
 app\services\recipe_engine.py      261      0   100%
 app\services\tts.py                 45      0   100%
 --------------------------------------------------------------
-TOTAL                             1288      0   100%
-254 passed, 1 warning in 15.44s
+TOTAL                             1290      0   100%
+256 passed, 1 warning in 15.77s

@@ -112,7 +112,7 @@ From [`evidence/rag-eval-report.txt`](evidence/rag-eval-report.txt):
 
 BERTScore F1 mean 0.772 (range 0.72 to 0.83). NLI grounding mean 0.000: the mock gives one reason ("Mais proteína e menos gordura saturada, mantendo a cremosidade"), and the NLI model marks it as not supported, since TACO has no saturated fat or creaminess. It is not contradicted, so the metric passes.
 
-How to read it: the 2 misses are adjustment requests ("Me conte uma piada sobre programadores", "Me ajude com meu imposto de renda"). Their distance to TACO (about 0.75 and 0.79) is below the layer 1 limit, and the mock always answers "yes" in layer 2. With Gemini, layer 2 is expected to refuse them. **This has not been measured yet.**
+How to read it: the 2 misses are adjustment requests ("Me conte uma piada sobre programadores", "Me ajude com meu imposto de renda"). Their distance to TACO (0.81 and 0.79) is below the layer 1 limit, and the mock always answers "yes" in layer 2. With Gemini, layer 2 is expected to refuse them. **This has not been measured yet.**
 
 ### Calibrating layer 1
 
@@ -123,7 +123,7 @@ Distance (cosine, 0 to 2) from a text to the closest TACO food, measured with 22
 | Cooking texts | 0.26 ("Bolo de banana fit") | 0.835 ("deixe mais cremoso") |
 | Off-topic texts | 0.58 ("o que é diabetes") | 0.96 ("Como configurar um roteador wifi") |
 
-The two groups overlap, so no single limit separates them. The limit is 0.85: it refuses no cooking text from the sample and refuses the clearly off-topic ones (5 of 15 in the sample). Everything in between is left to layer 2.
+The two groups overlap, so no single limit separates them. The limit is 0.85: it refuses no cooking text from the sample and refuses the clearly off-topic ones (7 of 15 in the sample). Everything in between is left to layer 2.
 
 ## Domain alignment
 

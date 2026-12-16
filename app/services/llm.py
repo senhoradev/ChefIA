@@ -245,8 +245,8 @@ class GeminiLLMClient:
         return self._call(domain_prompt(text), config, DomainVerdict, "validar o pedido").resposta == "sim"
 
     def _call(self, prompt: str, config, schema, task: str):
-        # 503/429 são picos de demanda do lado do Google: tenta de novo e,
-        # se persistir, cai para o modelo reserva.
+        # 503/429: pico de demanda do Google, tenta de novo. 504: o Google não respondeu a tempo,
+        # e repetir só somaria esperas. Nos dois casos, se persistir, cai para o modelo reserva.
         last_exc: Exception | None = None
         for model in (self._model, self.FALLBACK_MODEL):
             for attempt in range(3):
@@ -257,6 +257,8 @@ class GeminiLLMClient:
                     return schema.model_validate_json(response.text)
                 except Exception as exc:  # rede, cota, JSON inválido...
                     last_exc = exc
+                    if any(c in str(exc) for c in ("504", "DEADLINE_EXCEEDED")):
+                        break
                     if not any(c in str(exc) for c in ("503", "429", "UNAVAILABLE")):
                         raise LLMError(f"Falha ao {task} com o Gemini: {exc}") from exc
                     time.sleep(2 ** attempt)

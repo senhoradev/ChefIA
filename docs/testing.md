@@ -4,8 +4,8 @@
 
 | Item | Result |
 |---|---|
-| Tests | **254 passed, 0 failed** (about 17 s) |
-| Line coverage of `app/` | **100%** (1288 statements, 0 missed) |
+| Tests | **256 passed, 0 failed** (about 17 s) |
+| Line coverage of `app/` | **100%** (1290 statements, 0 missed) |
 | Integration tests | **17**, using the real TACO data (597 foods) |
 | User acceptance scenarios | **11 tests** for UA-01 to UA-10, see [`acceptance-tests.md`](acceptance-tests.md) |
 | Needs network, API key or model download | No. Gemini is faked; ChromaDB runs for real with a simple word vector in place of BERT; the NLI and BERTScore models are faked |
@@ -31,7 +31,7 @@ Coverage measures which lines ran, not whether the assertions are good enough. I
 
 | File | What it shows |
 |---|---|
-| [`evidence/pytest-output.txt`](evidence/pytest-output.txt) | Verbose run of all 254 tests, each marked PASSED |
+| [`evidence/pytest-output.txt`](evidence/pytest-output.txt) | Verbose run of all 256 tests, each marked PASSED |
 | [`evidence/integration-output.txt`](evidence/integration-output.txt) | Only the 17 integration tests |
 | [`evidence/acceptance-output.txt`](evidence/acceptance-output.txt) | Only the 11 acceptance tests |
 | [`evidence/coverage.txt`](evidence/coverage.txt) | Coverage per file, 100% total |

@@ -64,6 +64,22 @@ def test_nao_repete_erro_que_nao_e_de_demanda(engine, adapt_payload, monkeypatch
     assert len(models.calls) == 1
 
 
+DEADLINE = "504 DEADLINE_EXCEEDED. Deadline expired before operation could complete."
+
+
+def test_504_vai_direto_para_o_modelo_reserva(engine, adapt_payload, monkeypatch):
+    llm, models = _gemini([RuntimeError(DEADLINE), None], monkeypatch)
+    assert llm.generate_recipe(_ctx(engine, adapt_payload)).title == "r"
+    assert models.calls == ["modelo-a", GeminiLLMClient.FALLBACK_MODEL]
+
+
+def test_504_nos_dois_modelos_recusa_sem_repetir(engine, adapt_payload, monkeypatch):
+    llm, models = _gemini([RuntimeError(DEADLINE)] * 2, monkeypatch)
+    with pytest.raises(LLMError, match="DEADLINE_EXCEEDED"):
+        llm.is_in_domain("Strogonoff de frango")  # camada 2 da guarda: falha fechada
+    assert models.calls == ["modelo-a", GeminiLLMClient.FALLBACK_MODEL]
+
+
 def test_falha_depois_de_esgotar_as_tentativas(engine, adapt_payload, monkeypatch):
     llm, models = _gemini([RuntimeError("503 UNAVAILABLE")] * 6, monkeypatch)
     with pytest.raises(LLMError):
